@@ -2,6 +2,7 @@
 
 import { createAsyncThunk, createSlice, PayloadAction } from "@reduxjs/toolkit";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { resolveProductionBrowserOrigin } from "@/core/server/productionBrowserOrigin";
 import type { TemplateRootState } from "@/template/state/store/templateStoreTypes";
 const STORAGE_KEY = "servers" as const;
 import type { ServerEnvironment } from "@/core/server/types";
@@ -36,7 +37,9 @@ function getRuntimeBaseUrl(): string | null {
 }
 
 function getDefaultServer(): SavedServer {
-  const runtimeBaseUrl = getRuntimeBaseUrl();
+  const runtimeBaseUrl =
+    resolveProductionBrowserOrigin() ??
+    getRuntimeBaseUrl();
 
   const fallbackBaseUrl =
     runtimeBaseUrl ??
@@ -90,7 +93,11 @@ function ensureValidState(
 
   if (!input) return defaultState;
 
-  const servers = Array.isArray(input.servers) ? input.servers : defaultState.servers;
+  const servers =
+    Array.isArray(input.servers) &&
+    input.servers.length > 0
+      ? input.servers
+      : defaultState.servers;
 
   const selectedServerId =
     typeof input.selectedServerId === "string"
@@ -118,28 +125,26 @@ export const initializeServers = createAsyncThunk(
   async () => {
     const raw = await AsyncStorage.getItem(STORAGE_KEY);
 
-    if (!raw) {
-      return ensureValidState({
-        servers: [getDefaultServer()],
-        selectedServerId: "local",
-        activeEnvironment: "DEV",
-      });
+    let next = getDefaultState();
+
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw) as ServersState;
+
+        next = ensureValidState(
+          migrateRuntimeServer(parsed),
+        );
+      } catch {
+        next = getDefaultState();
+      }
     }
 
-    try {
-      const parsed = JSON.parse(raw) as ServersState;
-      const migrated = migrateRuntimeServer(parsed);
+    await AsyncStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify(next),
+    );
 
-      await persist(migrated);
-
-      return ensureValidState(migrated);
-    } catch {
-      return ensureValidState({
-        servers: [getDefaultServer()],
-        selectedServerId: "local",
-        activeEnvironment: "DEV",
-      });
-    }
+    return next;
   },
 );
 
@@ -236,8 +241,6 @@ export const serversSlice = createSlice({
       state.servers = next.servers;
       state.selectedServerId = next.selectedServerId;
       state.activeEnvironment = next.activeEnvironment;
-
-      persist(state);
     });
   },
 });

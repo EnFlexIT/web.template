@@ -1,6 +1,6 @@
 {
   "name": "enflex.it-template",
-  "version": "0.0.11",
+  "version": "0.0.12",
   "main": "index.ts",
   "scripts": {
     "config:generate": "node src/template/config/build/generateApplicationConfig.mjs",

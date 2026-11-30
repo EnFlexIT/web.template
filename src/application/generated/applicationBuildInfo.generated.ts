@@ -6,21 +6,31 @@ export const applicationBuildInfo =
   "application": {},
   "template": {
     "packageName": "enflex.it-template",
-    "version": "0.0.11"
+    "version": "0.0.12"
   },
   "release": {
     "templateNotes": [
-      "Backend- und Gruppenrollen werden in einem gemeinsamen Dropdown angezeigt.",
-      "Die aktive Rollen- und Gruppenauswahl ist direkt in der oberen Leiste sichtbar.",
-      "Die Rollenauswahl bleibt nach einem Seitenrefresh erhalten.",
-      "Gespeicherte Rollenauswahlen werden beim Abmelden entfernt.",
-      "Bei der Wiederherstellung werden nur vom Backend bestätigte Rollen berücksichtigt.",
-      "Menüfunktionen und Zugriffsregeln werden gemeinsam in menu.properties konfiguriert.",
-      "Backend-Rollennamen werden einheitlich verarbeitet.",
-      "Die Rollenverwaltung und Konfiguration wurden durch zusätzliche automatisierte Tests abgesichert.",
-      "Technischer Hinweis: Bestehende Konfigurationen mit features.properties und access.properties müssen auf menu.properties umgestellt werden."
+      "Die Serveradresse wird beim erstmaligen Start der bereitgestellten Web-App automatisch erkannt.",
+      "Fehlerhafte Standardserver-Auswahl bei lokalen Installationen wurde behoben.",
+      "Unterschiedliche Hosts, Ports sowie HTTP- und HTTPS-Adressen werden unterstützt.",
+      "Die Speicherung der Serverkonfiguration erfolgt vor der Initialisierung der API-Verbindung.",
+      "Die Server-Initialisierung wurde durch zusätzliche automatisierte Regressionstests abgesichert."
     ],
     "templateHistory": [
+      {
+        "version": "0.0.11",
+        "notes": [
+          "Backend- und Gruppenrollen werden in einem gemeinsamen Dropdown angezeigt.",
+          "Die aktive Rollen- und Gruppenauswahl ist direkt in der oberen Leiste sichtbar.",
+          "Die Rollenauswahl bleibt nach einem Seitenrefresh erhalten.",
+          "Gespeicherte Rollenauswahlen werden beim Abmelden entfernt.",
+          "Bei der Wiederherstellung werden nur vom Backend bestätigte Rollen berücksichtigt.",
+          "Menüfunktionen und Zugriffsregeln werden gemeinsam in menu.properties konfiguriert.",
+          "Backend-Rollennamen werden einheitlich verarbeitet.",
+          "Die Rollenverwaltung und Konfiguration wurden durch zusätzliche automatisierte Tests abgesichert.",
+          "Technischer Hinweis: Bestehende Konfigurationen mit features.properties und access.properties müssen auf menu.properties umgestellt werden."
+        ]
+      },
       {
         "version": "0.0.10",
         "notes": [

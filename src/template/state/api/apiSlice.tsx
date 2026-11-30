@@ -7,6 +7,7 @@ import {
 } from "@/template/state/authorization/roleSelectionStorage";
 import type { AuthMethod } from "@/core/authentication/types";
 import { resolveRuntimeBaseUrl } from "@/core/server/runtimeBaseUrl";
+import { resolveProductionBrowserOrigin } from "@/core/server/productionBrowserOrigin";
 import {
   getApplicationMode,
   type ApplicationMode,
@@ -38,6 +39,13 @@ const defaultAuthenticationMethod: AuthMethod = "unknown";
 const defaultJwt: string | null = null;
 
 function getRuntimeDefaultIp() {
+  const productionOrigin =
+    resolveProductionBrowserOrigin();
+
+  if (productionOrigin) {
+    return productionOrigin;
+  }
+
   if (typeof window !== "undefined") {
     const origin = window.location.origin;
 
@@ -163,7 +171,9 @@ function resolveActiveApiBaseUrl(params: {
 function getInitialBaseUrl(): string {
   return resolveActiveApiBaseUrl({
     mode: getApplicationMode(),
-    runtimeBaseUrl: resolveRuntimeBaseUrl(),
+    runtimeBaseUrl:
+      resolveProductionBrowserOrigin() ??
+      resolveRuntimeBaseUrl(),
     storedIp: null,
     selectedServerBaseUrl: null,
     fallbackBaseUrl: fallbackDefaultIp,
@@ -501,7 +511,9 @@ export const initializeApi = createAsyncThunk(
     const jwtByServer = await loadJwtByServer();
     const selectedServerBaseUrl = await loadSelectedServerBaseUrl();
 
-    const runtimeBaseUrl = resolveRuntimeBaseUrl();
+    const runtimeBaseUrl =
+      resolveProductionBrowserOrigin() ??
+      resolveRuntimeBaseUrl();
     const applicationMode = getApplicationMode();
 
     const ip = resolveActiveApiBaseUrl({

@@ -415,3 +415,274 @@ describe("concurrent JWT storage writes", () => {
     }
   });
 });
+
+import { configureStore } from "@reduxjs/toolkit";
+
+import serversReducer, {
+  initializeServers,
+} from "@/template/state/server/serverSlice";
+
+import * as productionOrigin
+  from "../src/core/server/productionBrowserOrigin";
+
+describe("Production server bootstrap", () => {
+  const resolveOrigin =
+    productionOrigin.resolveProductionBrowserOrigin;
+
+  let storage: Map<string, string>;
+
+  beforeEach(() => {
+    storage = new Map<string, string>();
+
+    jest.spyOn(
+      AsyncStorage,
+      "getItem",
+    ).mockImplementation(async key =>
+      storage.get(key) ?? null,
+    );
+
+    jest.spyOn(
+      AsyncStorage,
+      "setItem",
+    ).mockImplementation(async (key, value) => {
+      storage.set(key, value);
+    });
+
+    jest.spyOn(
+      AsyncStorage,
+      "removeItem",
+    ).mockImplementation(async key => {
+      storage.delete(key);
+    });
+
+    jest.spyOn(
+      global,
+      "fetch",
+    ).mockResolvedValue({
+      status: 401,
+      headers: {
+        get: () => "application/json",
+      },
+    } as unknown as Response);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    storage.clear();
+  });
+
+  function createStore(origin: string) {
+    jest.spyOn(
+      productionOrigin,
+      "resolveProductionBrowserOrigin",
+    ).mockImplementation(() =>
+      resolveOrigin(false, true, origin),
+    );
+
+    return configureStore({
+      reducer: {
+        api: reducer,
+        servers: serversReducer,
+      },
+      middleware: getDefaultMiddleware =>
+        getDefaultMiddleware({
+          serializableCheck: false,
+          immutableCheck: false,
+        }),
+    });
+  }
+
+  it.each([
+    "http://localhost:8080",
+    "http://localhost:9090",
+    "http://127.0.0.1:8080",
+    "https://awb.example.com",
+  ])(
+    "initializes storage and API from %s",
+    async origin => {
+      const store = createStore(origin);
+
+      await store.dispatch(
+        initializeServers(),
+      ).unwrap();
+
+      const raw = storage.get("servers");
+
+      expect(raw).toBeDefined();
+
+      const persisted = JSON.parse(raw!);
+
+      expect(persisted.servers[0].baseUrl)
+        .toBe(origin);
+
+      await store.dispatch(
+        initializeApi(),
+      ).unwrap();
+
+      expect(store.getState().servers.servers[0].baseUrl)
+        .toBe(origin);
+
+      expect(store.getState().api.ip)
+        .toBe(origin);
+
+      expect(storage.get("ip"))
+        .toBe(origin);
+
+      expect(global.fetch).toHaveBeenCalledWith(
+        `${origin}/api/app/settings/get`,
+        expect.objectContaining({
+          method: "GET",
+        }),
+      );
+    },
+  );
+
+  it("preserves an explicitly saved server", async () => {
+    const savedUrl = "http://localhost:9090";
+
+    storage.set(
+      "servers",
+      JSON.stringify({
+        servers: [{
+          id: "local",
+          name: "Saved server",
+          baseUrl: savedUrl,
+          environment: "DEV",
+        }],
+        selectedServerId: "local",
+        activeEnvironment: "DEV",
+      }),
+    );
+
+    const store = createStore(
+      "http://localhost:8080",
+    );
+
+    await store.dispatch(
+      initializeServers(),
+    ).unwrap();
+
+    await store.dispatch(
+      initializeApi(),
+    ).unwrap();
+
+    expect(store.getState().servers.servers[0].baseUrl)
+      .toBe(savedUrl);
+
+    expect(store.getState().api.ip)
+      .toBe(savedUrl);
+
+    expect(storage.get("ip"))
+      .toBe(savedUrl);
+  });
+
+  it("recovers an empty saved server inventory", async () => {
+    storage.set(
+      "servers",
+      JSON.stringify({
+        servers: [],
+        selectedServerId: "missing",
+        activeEnvironment: "DEV",
+      }),
+    );
+
+    const store = createStore(
+      "http://localhost:8080",
+    );
+
+    await store.dispatch(
+      initializeServers(),
+    ).unwrap();
+
+    await store.dispatch(
+      initializeApi(),
+    ).unwrap();
+
+    expect(store.getState().servers.servers)
+      .toHaveLength(1);
+
+    expect(store.getState().api.ip)
+      .toBe("http://localhost:8080");
+
+    expect(storage.get("ip"))
+      .toBe("http://localhost:8080");
+  });
+
+  it("recovers malformed stored server JSON", async () => {
+    storage.set("servers", "{invalid-json");
+
+    const store = createStore(
+      "http://localhost:8080",
+    );
+
+    await store.dispatch(
+      initializeServers(),
+    ).unwrap();
+
+    await store.dispatch(
+      initializeApi(),
+    ).unwrap();
+
+    expect(store.getState().api.ip)
+      .toBe("http://localhost:8080");
+
+    expect(storage.get("ip"))
+      .toBe("http://localhost:8080");
+  });
+
+  it("awaits server persistence before initialization completes",
+    async () => {
+      const store = createStore(
+        "http://localhost:8080",
+      );
+
+      let releaseWrite!: () => void;
+      let notifyStarted!: () => void;
+
+      const writeGate = new Promise<void>(
+        resolve => {
+          releaseWrite = resolve;
+        },
+      );
+
+      const writeStarted = new Promise<void>(
+        resolve => {
+          notifyStarted = resolve;
+        },
+      );
+
+      jest.spyOn(
+        AsyncStorage,
+        "setItem",
+      ).mockImplementation(async (key, value) => {
+        if (key === "servers") {
+          notifyStarted();
+          await writeGate;
+        }
+
+        storage.set(key, value);
+      });
+
+      let completed = false;
+
+      const initialization = store.dispatch(
+        initializeServers(),
+      ).unwrap().then(() => {
+        completed = true;
+      });
+
+      try {
+        await writeStarted;
+
+        expect(completed).toBe(false);
+        expect(storage.has("servers")).toBe(false);
+      } finally {
+        releaseWrite();
+        await initialization;
+      }
+
+      expect(completed).toBe(true);
+      expect(storage.has("servers")).toBe(true);
+    },
+  );
+});
