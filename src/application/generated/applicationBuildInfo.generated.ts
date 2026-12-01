@@ -6,17 +6,37 @@ export const applicationBuildInfo =
   "application": {},
   "template": {
     "packageName": "enflex.it-template",
-    "version": "0.0.12"
+    "version": "0.0.14"
   },
   "release": {
     "templateNotes": [
-      "Die Serveradresse wird beim erstmaligen Start der bereitgestellten Web-App automatisch erkannt.",
-      "Fehlerhafte Standardserver-Auswahl bei lokalen Installationen wurde behoben.",
-      "Unterschiedliche Hosts, Ports sowie HTTP- und HTTPS-Adressen werden unterstützt.",
-      "Die Speicherung der Serverkonfiguration erfolgt vor der Initialisierung der API-Verbindung.",
-      "Die Server-Initialisierung wurde durch zusätzliche automatisierte Regressionstests abgesichert."
+      "Die Release Notes werden entsprechend der gewählten Anwendungssprache auf Deutsch oder Englisch angezeigt."
     ],
     "templateHistory": [
+      {
+        "version": "0.0.13",
+        "notes": [
+          "Dynamic Content Editor mit einheitlicher und kompakter Benutzeroberfläche.",
+          "Erstellen und Bearbeiten von Textinhalten mit direkter Backend-Anbindung.",
+          "Automatische Aktualisierung der Inhaltsansicht nach dem Speichern.",
+          "Umschaltbarer Vorschau- und Bearbeitungsmodus.",
+          "Erhalt ungespeicherter Änderungen beim Wechsel zwischen Vorschau und Editor.",
+          "Verbesserte Darstellung im Light und Dark Mode sowie deutsche und englische Beschriftungen.",
+          "Entfernung der bisherigen lokalen Editor-Einstiegspunkte aus der aktiven Oberfläche.",
+          "Verbesserte Absicherung von Bearbeitungsvorgängen und Berechtigungsprüfungen.",
+          "Server-Bugfix aus Version 0.0.12 weiterhin enthalten."
+        ]
+      },
+      {
+        "version": "0.0.12",
+        "notes": [
+          "Die Serveradresse wird beim erstmaligen Start der bereitgestellten Web-App automatisch erkannt.",
+          "Fehlerhafte Standardserver-Auswahl bei lokalen Installationen wurde behoben.",
+          "Unterschiedliche Hosts, Ports sowie HTTP- und HTTPS-Adressen werden unterstützt.",
+          "Die Speicherung der Serverkonfiguration erfolgt vor der Initialisierung der API-Verbindung.",
+          "Die Server-Initialisierung wurde durch zusätzliche automatisierte Regressionstests abgesichert."
+        ]
+      },
       {
         "version": "0.0.11",
         "notes": [

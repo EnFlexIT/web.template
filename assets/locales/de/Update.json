@@ -45,6 +45,56 @@
         "template": "Für das Basis-Template sind in diesem Build noch keine separaten Release Notes verfügbar.",
         "notes": "Für diesen Build sind keine Release Notes verfügbar.",
         "search": "Keine Änderungen entsprechen der aktuellen Suche."
+      },
+      "templateTranslations": {
+        "0_0_14": {
+          "1": "Die Release Notes werden entsprechend der gewählten Anwendungssprache auf Deutsch oder Englisch angezeigt."
+        },
+        "0_0_13": {
+          "1": "Dynamic Content Editor mit einheitlicher und kompakter Benutzeroberfläche.",
+          "2": "Erstellen und Bearbeiten von Textinhalten mit direkter Backend-Anbindung.",
+          "3": "Automatische Aktualisierung der Inhaltsansicht nach dem Speichern.",
+          "4": "Umschaltbarer Vorschau- und Bearbeitungsmodus.",
+          "5": "Erhalt ungespeicherter Änderungen beim Wechsel zwischen Vorschau und Editor.",
+          "6": "Verbesserte Darstellung im Light und Dark Mode sowie deutsche und englische Beschriftungen.",
+          "7": "Entfernung der bisherigen lokalen Editor-Einstiegspunkte aus der aktiven Oberfläche.",
+          "8": "Verbesserte Absicherung von Bearbeitungsvorgängen und Berechtigungsprüfungen.",
+          "9": "Server-Bugfix aus Version 0.0.12 weiterhin enthalten."
+        },
+        "0_0_12": {
+          "1": "Die Serveradresse wird beim erstmaligen Start der bereitgestellten Web-App automatisch erkannt.",
+          "2": "Fehlerhafte Standardserver-Auswahl bei lokalen Installationen wurde behoben.",
+          "3": "Unterschiedliche Hosts, Ports sowie HTTP- und HTTPS-Adressen werden unterstützt.",
+          "4": "Die Speicherung der Serverkonfiguration erfolgt vor der Initialisierung der API-Verbindung.",
+          "5": "Die Server-Initialisierung wurde durch zusätzliche automatisierte Regressionstests abgesichert."
+        },
+        "0_0_11": {
+          "1": "Backend- und Gruppenrollen werden in einem gemeinsamen Dropdown angezeigt.",
+          "2": "Die aktive Rollen- und Gruppenauswahl ist direkt in der oberen Leiste sichtbar.",
+          "3": "Die Rollenauswahl bleibt nach einem Seitenrefresh erhalten.",
+          "4": "Gespeicherte Rollenauswahlen werden beim Abmelden entfernt.",
+          "5": "Bei der Wiederherstellung werden nur vom Backend bestätigte Rollen berücksichtigt.",
+          "6": "Menüfunktionen und Zugriffsregeln werden gemeinsam in menu.properties konfiguriert.",
+          "7": "Backend-Rollennamen werden einheitlich verarbeitet.",
+          "8": "Die Rollenverwaltung und Konfiguration wurden durch zusätzliche automatisierte Tests abgesichert.",
+          "9": "Technischer Hinweis: Bestehende Konfigurationen mit features.properties und access.properties müssen auf menu.properties umgestellt werden."
+        },
+        "0_0_10": {
+          "1": "Rollenbasierte Zugriffssteuerung für Menüs, Tabs und Routen wurde ergänzt.",
+          "2": "Die Base-Template-Rollen USER, EDITOR und ADMIN unterstützen jetzt unterschiedliche sichtbare Bereiche.",
+          "3": "ADMIN kann mit der Role Preview die Anwendung aus Sicht von USER oder EDITOR prüfen.",
+          "4": "Zugriffsregeln können über access.properties hierarchisch für Template-Features definiert werden.",
+          "5": "Untergeordnete Features können strengere Zugriffsregeln als ihr übergeordnetes Feature erhalten.",
+          "6": "Als Beispiel ist Data Analyzing nur für ADMIN sichtbar, während EDITOR weiterhin auf die übrigen System Settings zugreifen kann.",
+          "7": "Bei einem Rollenwechsel wird automatisch auf einen weiterhin erlaubten Bereich weitergeleitet.",
+          "8": "Authorization-Logik und Generatorverhalten sind durch automatisierte Tests abgesichert.",
+          "9": "Die Architektur ist für eine spätere Rollen- und Permission-Übernahme aus dem Backend vorbereitet."
+        },
+        "0_0_9": {
+          "1": "\"Was ist neu?\" im Update-Bereich wurde erweitert und übersichtlicher gestaltet.",
+          "2": "Update-Prüfzeiten werden jetzt korrekt von UTC in die lokale Zeit des Benutzers umgerechnet.",
+          "3": "Abstände, Breiten und Inhaltsausrichtung im Update- und Developer-Tools-Bereich wurden vereinheitlicht."
+        }
       }
     },
     "fields": {

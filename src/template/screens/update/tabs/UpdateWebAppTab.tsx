@@ -270,9 +270,7 @@ function versionsAreDifferent(
 
 export function UpdateWebAppTab() {
 
-  const { t } =
-
-    useTranslation(["Update"]);
+  const { t } = useTranslation(["Update"]);
 
   const { theme } =
 
@@ -322,9 +320,35 @@ export function UpdateWebAppTab() {
     buildInfo?.release?.notes ??
     [];
 
-  const templateReleaseNotes =
-    buildInfo?.release?.templateNotes ??
-    [];
+  const localizeTemplateNotes = (
+    notes: readonly string[],
+    version: string | undefined,
+  ): string[] => {
+    if (!version) return [...notes];
+
+    return notes.map((note, index) => {
+      const key =
+        "serverWeb.releaseNotes.templateTranslations." +
+        version.replace(/\./g, "_") +
+        "." +
+        String(index + 1);
+
+      const original = t(key, {
+        lng: "de",
+        defaultValue: "",
+      });
+
+      // Preserve custom notes supplied by concrete builds.
+      if (original !== note) return note;
+
+      return t(key, { defaultValue: note });
+    });
+  };
+
+  const templateReleaseNotes = localizeTemplateNotes(
+    buildInfo?.release?.templateNotes ?? [],
+    templateVersion,
+  );
 
   const templateReleaseHistory =
     buildInfo?.release?.templateHistory ??
@@ -333,9 +357,10 @@ export function UpdateWebAppTab() {
   const previousTemplateRelease =
     templateReleaseHistory[0];
 
-  const previousTemplateReleaseNotes =
-    previousTemplateRelease?.notes ??
-    [];
+  const previousTemplateReleaseNotes = localizeTemplateNotes(
+    previousTemplateRelease?.notes ?? [],
+    previousTemplateRelease?.version,
+  );
 
   const releaseNotesCount =
     applicationReleaseNotes.length +

@@ -45,6 +45,56 @@
         "template": "Separate release notes for the Base Template are not available in this build yet.",
         "notes": "No release notes are available for this build.",
         "search": "No changes match the current search."
+      },
+      "templateTranslations": {
+        "0_0_14": {
+          "1": "Release notes are now displayed in German or English according to the selected application language."
+        },
+        "0_0_13": {
+          "1": "Dynamic Content Editor with a unified and compact user interface.",
+          "2": "Create and edit text content with direct backend integration.",
+          "3": "Automatic refresh of the content view after saving.",
+          "4": "Switchable preview and editing modes.",
+          "5": "Unsaved changes are preserved when switching between preview and editor.",
+          "6": "Improved light and dark mode appearance with German and English labels.",
+          "7": "Previous local editor entry points removed from the active user interface.",
+          "8": "Improved safeguards for editing operations and permission checks.",
+          "9": "The server bug fix from version 0.0.12 remains included."
+        },
+        "0_0_12": {
+          "1": "The server address is detected automatically when the deployed web app starts for the first time.",
+          "2": "Incorrect default server selection in local installations has been fixed.",
+          "3": "Different hosts, ports and HTTP and HTTPS addresses are supported.",
+          "4": "The server configuration is saved before the API connection is initialized.",
+          "5": "Server initialization is protected by additional automated regression tests."
+        },
+        "0_0_11": {
+          "1": "Backend and group roles are displayed in a shared dropdown.",
+          "2": "The active role and group selection is visible directly in the top bar.",
+          "3": "Role selection is preserved after refreshing the page.",
+          "4": "Stored role selections are cleared when signing out.",
+          "5": "Only backend-confirmed roles are considered when restoring selections.",
+          "6": "Menu functions and access rules are configured together in menu.properties.",
+          "7": "Backend role names are processed consistently.",
+          "8": "Role management and configuration are protected by additional automated tests.",
+          "9": "Technical note: Existing configurations using features.properties and access.properties must be migrated to menu.properties."
+        },
+        "0_0_10": {
+          "1": "Role-based access control for menus, tabs and routes has been added.",
+          "2": "The base template roles USER, EDITOR and ADMIN now support different visible areas.",
+          "3": "ADMIN can use Role Preview to inspect the application from the USER or EDITOR perspective.",
+          "4": "Access rules for template features can be defined hierarchically using access.properties.",
+          "5": "Child features can have stricter access rules than their parent feature.",
+          "6": "For example, Data Analyzing is visible only to ADMIN, while EDITOR can still access the remaining System Settings.",
+          "7": "Changing roles automatically redirects the user to an area that remains accessible.",
+          "8": "Authorization logic and generator behavior are protected by automated tests.",
+          "9": "The architecture is prepared for future backend-provided roles and permissions."
+        },
+        "0_0_9": {
+          "1": "The What's new section in the update area has been expanded and reorganized.",
+          "2": "Update check timestamps are now correctly converted from UTC to the user's local time.",
+          "3": "Spacing, widths and content alignment in the update and developer tools areas have been standardized."
+        }
       }
     },
     "fields": {
