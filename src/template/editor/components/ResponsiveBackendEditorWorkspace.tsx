@@ -15,6 +15,10 @@ import { ThemedText } from "@/template/components/design-system/themed/ThemedTex
 import { RouteAwareLocalEditorPanel } from "./RouteAwareLocalEditorPanel";
 import { getBackendEditorWorkspaceLayout } from "../layout/getBackendEditorWorkspaceLayout";
 
+import {
+  useOptionalLocalContentEditorPanel,
+} from "../context/LocalContentEditorPanelContext";
+
 type ActiveTab = "preview" | "editor";
 
 export function ResponsiveBackendEditorWorkspace({
@@ -24,6 +28,9 @@ export function ResponsiveBackendEditorWorkspace({
 }) {
   const { width } = useWindowDimensions();
   const { theme } = useUnistyles();
+  const panel = useOptionalLocalContentEditorPanel();
+  const setBackendWorkspaceActive =
+    panel?.setBackendWorkspaceActive;
 
   const backendMenuId = useNavigationState(state => {
     const route = state.routes[state.index];
@@ -66,10 +73,25 @@ export function ResponsiveBackendEditorWorkspace({
     setActiveTab("preview");
   }, [backendMenuId]);
 
+  const desktopWorkspaceActive =
+    backendMenuId !== null &&
+    canEditBackend &&
+    !mobileEditor;
+
+  useEffect(() => {
+    setBackendWorkspaceActive?.(desktopWorkspaceActive);
+
+    return () => {
+      setBackendWorkspaceActive?.(false);
+    };
+  }, [desktopWorkspaceActive, setBackendWorkspaceActive]);
+
   // No conditional unmount: the editor draft must survive
   // switching between preview and editor tabs.
   const previewHidden = mobileEditor && activeTab === "editor";
-  const editorHidden = mobileEditor && activeTab === "preview";
+  const editorHidden = mobileEditor
+    ? activeTab === "preview"
+    : desktopWorkspaceActive && panel?.backendEditorHidden === true;
 
   return (
     <View style={{ flex: 1, minHeight: 0, minWidth: 0 }}>

@@ -39,6 +39,10 @@ type PendingAction =
 
 type LocalEditorPanelContextValue = {
   request: LocalEditorPanelRequest | null;
+  backendWorkspaceActive: boolean;
+  backendEditorHidden: boolean;
+  setBackendWorkspaceActive: (active: boolean) => void;
+  toggleBackendEditor: () => void;
   unsavedChanges: boolean;
   confirmationPending: boolean;
   setUnsavedChanges: (value: boolean) => void;
@@ -63,6 +67,23 @@ export function LocalContentEditorPanelProvider({
   const [unsavedChanges, setUnsavedChanges] =
     useState(false);
 
+  const [backendWorkspaceActive, setBackendWorkspaceActiveState] =
+    useState(false);
+
+  const [backendEditorHidden, setBackendEditorHidden] =
+    useState(false);
+
+  const setBackendWorkspaceActive = useCallback(
+    (active: boolean) => {
+      setBackendWorkspaceActiveState(active);
+
+      if (!active) {
+        setBackendEditorHidden(false);
+      }
+    },
+    [],
+  );
+
   const [pendingAction, setPendingAction] =
     useState<PendingAction | null>(null);
 
@@ -83,11 +104,19 @@ export function LocalContentEditorPanelProvider({
   const canEdit =
     isLoggedIn && canEditLocalContent(effectiveRoles) && canEditInUiPreview;
 
+  const toggleBackendEditor = useCallback(() => {
+    if (!canEdit || !backendWorkspaceActive) return;
+
+    setBackendEditorHidden(previous => !previous);
+  }, [canEdit, backendWorkspaceActive]);
+
   // Authentication and role changes must close the panel
   // without waiting for an unsaved-changes confirmation.
   useEffect(() => {
     if (canEdit) return;
 
+    setBackendWorkspaceActiveState(false);
+    setBackendEditorHidden(false);
     setRequest(null);
     setUnsavedChanges(false);
     setPendingAction(null);
@@ -169,6 +198,11 @@ export function LocalContentEditorPanelProvider({
 
   const value = useMemo(
     () => ({
+      backendWorkspaceActive: canEdit && backendWorkspaceActive,
+      backendEditorHidden:
+        canEdit && backendWorkspaceActive && backendEditorHidden,
+      setBackendWorkspaceActive,
+      toggleBackendEditor,
       request: canEdit ? request : null,
       unsavedChanges: canEdit ? unsavedChanges : false,
       confirmationPending: canEdit && pendingAction !== null,
@@ -184,6 +218,10 @@ export function LocalContentEditorPanelProvider({
       unsavedChanges,
       pendingAction,
       canEdit,
+      backendWorkspaceActive,
+      backendEditorHidden,
+      setBackendWorkspaceActive,
+      toggleBackendEditor,
       openPanel,
       closePanel,
       toggleConsoleFromFooter,
@@ -209,4 +247,8 @@ export function useLocalContentEditorPanel() {
   }
 
   return context;
+}
+
+export function useOptionalLocalContentEditorPanel() {
+  return useContext(LocalEditorPanelContext);
 }

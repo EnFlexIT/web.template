@@ -75,6 +75,9 @@ export function Footer() {
   const canUseContentEditor = useAppSelector(selectCanEditInUiPreview);
   const {
     request: editorRequest,
+    backendWorkspaceActive,
+    backendEditorHidden,
+    toggleBackendEditor,
     openPanel,
     closePanel,
     toggleConsoleFromFooter,
@@ -111,6 +114,10 @@ export function Footer() {
   const showContentEditorButton =
     showDeveloperConsoleButton &&
     canUseContentEditor;
+
+  const editorButtonActive = backendWorkspaceActive
+    ? !backendEditorHidden
+    : editorRequest !== null;
 
   useEffect(() => {
     async function loadReleaseType() {
@@ -329,6 +336,11 @@ export function Footer() {
 
     dispatch(closeNotificationPopup());
 
+    if (backendWorkspaceActive) {
+      toggleBackendEditor();
+      return;
+    }
+
     if (editorRequest) {
       closePanel();
     } else {
@@ -427,12 +439,12 @@ export function Footer() {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel="Content-Editor"
-      accessibilityState={{ selected: editorRequest !== null }}
+      accessibilityState={{ selected: editorButtonActive }}
       onPress={handleContentEditorButtonPress}
       disabled={loginLoading}
       style={[
         styles.footerToolButton,
-        editorRequest !== null && styles.footerToolButtonActive,
+        editorButtonActive && styles.footerToolButtonActive,
       ]}
     >
       <Feather

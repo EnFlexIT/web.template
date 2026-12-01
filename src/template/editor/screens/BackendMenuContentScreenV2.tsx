@@ -88,6 +88,10 @@ import {
   selectCanEditInUiPreview,
 } from "@/template/state/authorization/selectUiPreviewMode";
 
+import {
+  useOptionalLocalContentEditorPanel,
+} from "../context/LocalContentEditorPanelContext";
+
 export interface BackendMenuContentScreenV2Props {
   menuId: number;
   mode?: "viewer" | "editor";
@@ -107,6 +111,12 @@ export function BackendMenuContentScreenV2({
   const editorMode = mode === "editor";
   const { width: windowWidth } = useWindowDimensions();
   const desktopSelectionEnabled = windowWidth >= 900;
+  const panel = useOptionalLocalContentEditorPanel();
+
+  const previewOnly =
+    !editorMode &&
+    panel?.backendWorkspaceActive === true &&
+    panel?.backendEditorHidden === true;
   const store = useStore();
   const {
     getLiveBlockHtml,
@@ -1279,9 +1289,8 @@ export function BackendMenuContentScreenV2({
               padding: 12,
               gap: 12,
               borderWidth: 1,
-              borderColor: "#d0d0d0",
-              backgroundColor: "#f2f2f2",
-              opacity: 0.65,
+              borderColor: "rgba(128,128,128,0.28)",
+              borderRadius: 8,
             }}
           >
             <View
@@ -1369,27 +1378,35 @@ export function BackendMenuContentScreenV2({
               key={key}
               style={editorMode ? {
                 gap: 16,
-                padding: 14,
-                borderWidth: 1,
-                borderRadius: 8,
-                borderColor: "rgba(128,128,128,0.28)",
+                minWidth: 0,
               } : {
                 gap: 12,
                 padding: 10,
                 borderWidth: 2,
                 borderRadius: 6,
                 borderColor:
+                  !previewOnly &&
                   selectedBlockId === block.backendContentId
                     ? "#3884d6"
                     : "transparent",
                 backgroundColor:
+                  !previewOnly &&
                   selectedBlockId === block.backendContentId
                     ? "rgba(56,132,214,0.08)"
                     : "transparent",
               }}
             >
               {editorMode ? (
-                <View style={{ gap: 12 }}>
+                <View style={{ gap: 16 }}>
+                  <View
+                    style={{
+                      gap: 12,
+                      padding: 14,
+                      borderWidth: 1,
+                      borderRadius: 8,
+                      borderColor: "rgba(128,128,128,0.28)",
+                    }}
+                  >
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                 <Pressable
                   accessibilityRole="button"
@@ -1418,7 +1435,7 @@ export function BackendMenuContentScreenV2({
                     gap: 8,
                   }}
                 >
-                  <ThemedText style={{ fontWeight: "600" }}>
+                  <ThemedText style={{ fontSize: 16, fontWeight: "600" }}>
                     {desktopEditorMode ? t("backendContent.selectedText") : t("backendContent.textContent", { id: index + 1 })}
                   </ThemedText>
                   <ThemedText>
@@ -1442,96 +1459,6 @@ export function BackendMenuContentScreenV2({
                   />
                 )}
                 </View>
-
-                <View style={{ gap: 8 }}>
-                  <ThemedText style={{
-                    fontSize: 14,
-                    fontWeight: "600",
-                  }}>
-                    {t("backendContent.manageSection")}
-                  </ThemedText>
-
-                <View style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  flexWrap: "wrap",
-                  gap: 8,
-                }}>
-                {renderMoveActions(block.backendContentId, index, true)}
-
-                {canMove &&
-                 (desktopEditorMode || block.editable) &&
-                 !removing &&
-                 !moving && (
-                  <ActionButton
-                    icon="delete"
-                    iconSize={18}
-                    tooltip={!block.editable
-                       ? t("backendContent.removeLocked")
-                       : t("backendContent.remove")}
-                    disabled={operationBlocked || (desktopEditorMode && (!block.editable || hasLocalReorder))}
-                    variant="secondary"
-                    onPress={() => requestRemoval(block.backendContentId)}
-                  />
-                )}
-                </View>
-                </View>
-                </View>
-              ) : (
-                !desktopSelectionEnabled && (
-                  <ThemedText style={{ fontWeight: "600" }}>
-                    {t("backendContent.textContent", { id: block.backendContentId })}
-                  </ThemedText>
-                )
-              )}
-
-              {!editorMode && (
-                <Pressable
-                  disabled={!desktopSelectionEnabled}
-                  accessibilityRole="button"
-                  accessibilityLabel={t("backendContent.selectText", { id: block.backendContentId })}
-                  accessibilityState={{
-                    selected: selectedBlockId === block.backendContentId,
-                    disabled: !desktopSelectionEnabled,
-                  }}
-                  testID={`backend-preview-select-${block.backendContentId}`}
-                  onPress={() => {
-                    requestDesktopSelection(menuId, block.backendContentId);
-                  }}
-                  style={{ minWidth: 0, alignItems: "flex-start", alignSelf: "stretch" }}
-                >
-                  {isHtml ? (
-                    <ContentTextBlockViewer
-                      html={getLiveBlockHtml(menuId, block.backendContentId) ?? block.html}
-                    />
-                  ) : (
-                    <ThemedText>{block.original.text}</ThemedText>
-                  )}
-                </Pressable>
-              )}
-
-              {editorMode &&
-                canMove &&
-                block.editable &&
-                expanded &&
-                !loading &&
-                !moving &&
-                !removing &&
-                !pendingMove &&
-                !pendingRemoval &&
-                !hasLocalReorder &&
-                !hasUnsavedPreview() && (
-                  <BackendContentTransferV2
-                    sourceMenuId={menuId}
-                    elementId={block.backendContentId}
-                    originalSource={blocks}
-                    getState={getState}
-                    onTransferred={(sourceId, targetId) => {
-                      requestRefresh(sourceId);
-                      requestRefresh(targetId);
-                    }}
-                  />
-                )}
 
               {editorMode && (
                 <View style={{ display: expanded ? "flex" : "none", gap: 12 }}>
@@ -1572,6 +1499,106 @@ export function BackendMenuContentScreenV2({
                   )}
                 </View>
               )}
+                  </View>
+
+                <View style={{
+                  gap: 12,
+                  padding: 14,
+                  borderWidth: 1,
+                  borderRadius: 8,
+                  borderColor: "rgba(128,128,128,0.28)",
+                }}>
+                  <ThemedText style={{
+                    fontSize: 16,
+                    fontWeight: "600",
+                  }}>
+                    {t("backendContent.manageSection")}
+                  </ThemedText>
+
+                <View style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                  gap: 8,
+                }}>
+                {renderMoveActions(block.backendContentId, index, true)}
+
+                {canMove &&
+                 (desktopEditorMode || block.editable) &&
+                 !removing &&
+                 !moving && (
+                  <ActionButton
+                    icon="delete"
+                    iconSize={18}
+                    tooltip={!block.editable
+                       ? t("backendContent.removeLocked")
+                       : t("backendContent.remove")}
+                    disabled={operationBlocked || (desktopEditorMode && (!block.editable || hasLocalReorder))}
+                    variant="secondary"
+                    onPress={() => requestRemoval(block.backendContentId)}
+                  />
+                )}
+                </View>
+              {editorMode &&
+                canMove &&
+                block.editable &&
+                expanded &&
+                !loading &&
+                !moving &&
+                !removing &&
+                !pendingMove &&
+                !pendingRemoval &&
+                !hasLocalReorder &&
+                !hasUnsavedPreview() && (
+                  <BackendContentTransferV2
+                    sourceMenuId={menuId}
+                    elementId={block.backendContentId}
+                    originalSource={blocks}
+                    getState={getState}
+                    onTransferred={(sourceId, targetId) => {
+                      requestRefresh(sourceId);
+                      requestRefresh(targetId);
+                    }}
+                  />
+                )}
+                </View>
+                </View>
+              ) : (
+                !desktopSelectionEnabled && (
+                  <ThemedText style={{ fontWeight: "600" }}>
+                    {t("backendContent.textContent", { id: block.backendContentId })}
+                  </ThemedText>
+                )
+              )}
+
+              {!editorMode && (
+                <Pressable
+                  disabled={previewOnly || !desktopSelectionEnabled}
+                  accessibilityRole="button"
+                  accessibilityLabel={t("backendContent.selectText", { id: block.backendContentId })}
+                  accessibilityState={{
+                    selected: !previewOnly && selectedBlockId === block.backendContentId,
+                    disabled: previewOnly || !desktopSelectionEnabled,
+                  }}
+                  testID={`backend-preview-select-${block.backendContentId}`}
+                  onPress={() => {
+                    if (!previewOnly) requestDesktopSelection(menuId, block.backendContentId);
+                  }}
+                  style={{ minWidth: 0, alignItems: "flex-start", alignSelf: "stretch" }}
+                >
+                  {isHtml ? (
+                    <ContentTextBlockViewer
+                      html={getLiveBlockHtml(menuId, block.backendContentId) ?? block.html}
+                    />
+                  ) : (
+                    <ThemedText>{block.original.text}</ThemedText>
+                  )}
+                </Pressable>
+              )}
+
+
+
+
             </View>
           );
         })}

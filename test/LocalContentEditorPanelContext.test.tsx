@@ -314,4 +314,117 @@ describe("LocalContentEditorPanelProvider authorization lifecycle", () => {
 
     expect(result.current.request).toBeNull();
   });
+
+  it("toggles backend preview without discarding local requests", () => {
+    const { result } = renderHook(
+      () => useLocalContentEditorPanel(),
+      { wrapper },
+    );
+
+    act(() => {
+      result.current.openPanel(createRequest());
+      result.current.setUnsavedChanges(true);
+      result.current.setBackendWorkspaceActive(true);
+    });
+
+    expect(result.current.backendWorkspaceActive).toBe(true);
+    expect(result.current.backendEditorHidden).toBe(false);
+
+    act(() => {
+      result.current.toggleBackendEditor();
+    });
+
+    expect(result.current.backendEditorHidden).toBe(true);
+    expect(result.current.request).toEqual(createRequest());
+    expect(result.current.unsavedChanges).toBe(true);
+    expect(result.current.confirmationPending).toBe(false);
+
+    act(() => {
+      result.current.toggleBackendEditor();
+    });
+
+    expect(result.current.backendEditorHidden).toBe(false);
+    expect(result.current.request).toEqual(createRequest());
+    expect(result.current.unsavedChanges).toBe(true);
+  });
+
+  it("ignores preview toggles outside the backend workspace", () => {
+    const { result } = renderHook(
+      () => useLocalContentEditorPanel(),
+      { wrapper },
+    );
+
+    act(() => {
+      result.current.toggleBackendEditor();
+    });
+
+    expect(result.current.backendWorkspaceActive).toBe(false);
+    expect(result.current.backendEditorHidden).toBe(false);
+    expect(result.current.request).toBeNull();
+  });
+
+  it("resets preview visibility when leaving the backend workspace", () => {
+    const { result } = renderHook(
+      () => useLocalContentEditorPanel(),
+      { wrapper },
+    );
+
+    act(() => {
+      result.current.setBackendWorkspaceActive(true);
+    });
+
+    act(() => {
+      result.current.toggleBackendEditor();
+    });
+
+    expect(result.current.backendEditorHidden).toBe(true);
+
+    act(() => {
+      result.current.setBackendWorkspaceActive(false);
+    });
+
+    expect(result.current.backendEditorHidden).toBe(false);
+
+    act(() => {
+      result.current.setBackendWorkspaceActive(true);
+    });
+
+    expect(result.current.backendEditorHidden).toBe(false);
+  });
+
+  it("resets backend preview when switching to USER", () => {
+    const { result, rerender } = renderHook(
+      () => useLocalContentEditorPanel(),
+      { wrapper },
+    );
+
+    act(() => {
+      result.current.setBackendWorkspaceActive(true);
+    });
+
+    act(() => {
+      result.current.toggleBackendEditor();
+    });
+
+    expect(result.current.backendEditorHidden).toBe(true);
+
+    state = {
+      ...state,
+      backendRoles: {
+        ...state.backendRoles,
+        selectedPreviewRole: "USER",
+      },
+    };
+
+    rerender({});
+
+    expect(result.current.backendWorkspaceActive).toBe(false);
+    expect(result.current.backendEditorHidden).toBe(false);
+
+    act(() => {
+      result.current.toggleBackendEditor();
+    });
+
+    expect(result.current.backendEditorHidden).toBe(false);
+  });
 });
