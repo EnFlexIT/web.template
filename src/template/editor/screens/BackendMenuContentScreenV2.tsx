@@ -1,4 +1,3 @@
-import { BackendMenuTreeV2 } from "../components/BackendMenuTreeV2";
 import { BackendContentTransferV2 } from "../components/BackendContentTransferV2";
 import { useTranslation } from "react-i18next";
 import React, {
@@ -1065,15 +1064,10 @@ export function BackendMenuContentScreenV2({
   return (
     <ScrollView style={{ flex: 1, minHeight: 0 }} contentContainerStyle={{ padding: 16 }}>
       <View style={{ gap: 16 }}>
-        <ThemedText style={{ fontSize: 20, fontWeight: "600" }}>
-          {editorMode ? t("backendContent.editTitle") : t("backendContent.viewTitle")}: {t("backendContent.menu")} #{menuId}
-        </ThemedText>
-
-        {editorMode && canMove && (
-          <BackendMenuTreeV2
-            selectedMenuId={menuId}
-            selectionDisabled
-          />
+        {editorMode && (
+          <ThemedText style={{ fontSize: 22, fontWeight: "600" }}>
+            {t("backendContent.editTitle")}
+          </ThemedText>
         )}
 
 
@@ -1084,6 +1078,20 @@ export function BackendMenuContentScreenV2({
           !moving &&
           !removing &&
           !hasLocalReorder && (
+          <View style={{
+            gap: 12,
+            padding: 14,
+            borderWidth: 1,
+            borderColor: "rgba(128,128,128,0.28)",
+            borderRadius: 8,
+          }}>
+            <ThemedText style={{
+              fontSize: 16,
+              fontWeight: "600",
+            }}>
+              {t("backendContent.addSection")}
+            </ThemedText>
+
           <BackendNewTextDraftV2
             key={scopeKey}
             menuId={menuId}
@@ -1094,6 +1102,7 @@ export function BackendMenuContentScreenV2({
                         requestRefresh(menuId);
                       }}
           />
+          </View>
         )}
 
         {loading && (
@@ -1359,10 +1368,11 @@ export function BackendMenuContentScreenV2({
             <View
               key={key}
               style={editorMode ? {
-                gap: 12,
-                padding: 12,
+                gap: 16,
+                padding: 14,
                 borderWidth: 1,
-                borderColor: "#d0d0d0",
+                borderRadius: 8,
+                borderColor: "rgba(128,128,128,0.28)",
               } : {
                 gap: 12,
                 padding: 10,
@@ -1379,6 +1389,7 @@ export function BackendMenuContentScreenV2({
               }}
             >
               {editorMode ? (
+                <View style={{ gap: 12 }}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                 <Pressable
                   accessibilityRole="button"
@@ -1408,7 +1419,7 @@ export function BackendMenuContentScreenV2({
                   }}
                 >
                   <ThemedText style={{ fontWeight: "600" }}>
-                    {desktopEditorMode ? t("backendContent.selectedText") : t("backendContent.textContent", { id: block.backendContentId })}
+                    {desktopEditorMode ? t("backendContent.selectedText") : t("backendContent.textContent", { id: index + 1 })}
                   </ThemedText>
                   <ThemedText>
                     {!block.editable ? t("backendContent.locked") + "  " : ""}
@@ -1430,6 +1441,22 @@ export function BackendMenuContentScreenV2({
                     }
                   />
                 )}
+                </View>
+
+                <View style={{ gap: 8 }}>
+                  <ThemedText style={{
+                    fontSize: 14,
+                    fontWeight: "600",
+                  }}>
+                    {t("backendContent.manageSection")}
+                  </ThemedText>
+
+                <View style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                  gap: 8,
+                }}>
                 {renderMoveActions(block.backendContentId, index, true)}
 
                 {canMove &&
@@ -1447,6 +1474,8 @@ export function BackendMenuContentScreenV2({
                     onPress={() => requestRemoval(block.backendContentId)}
                   />
                 )}
+                </View>
+                </View>
                 </View>
               ) : (
                 !desktopSelectionEnabled && (

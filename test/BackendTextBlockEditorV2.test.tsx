@@ -236,7 +236,7 @@ describe("BackendTextBlockEditorV2 UI", () => {
     renderEditor(<BackendTextBlockEditorV2 menuId={10} block={block} />);
 
     expect(
-      screen.queryByText("Backend-Text bearbeiten"),
+      screen.queryByText("Text bearbeiten"),
     ).toBeNull();
 
     expect(mockSave).not.toHaveBeenCalled();
@@ -246,13 +246,13 @@ describe("BackendTextBlockEditorV2 UI", () => {
     renderEditor(<BackendTextBlockEditorV2 menuId={10} block={block} />);
 
     fireEvent.press(
-      screen.getByText("Backend-Text bearbeiten"),
+      screen.getByText("Text bearbeiten"),
     );
 
     fireEvent.press(screen.getByText("Text aendern"));
 
     fireEvent.press(
-      screen.getByText("Im Backend speichern"),
+      screen.getByText("Speichern"),
     );
 
     await waitFor(() => {
@@ -270,7 +270,7 @@ describe("BackendTextBlockEditorV2 UI", () => {
     await waitFor(() => {
       expect(
         screen.getByText(
-          /Backend-Speicherung erfolgreich/,
+          /Änderungen gespeichert/,
         ),
       ).toBeTruthy();
     });
@@ -286,13 +286,13 @@ describe("BackendTextBlockEditorV2 UI", () => {
     renderEditor(<BackendTextBlockEditorV2 menuId={10} block={block} />);
 
     fireEvent.press(
-      screen.getByText("Backend-Text bearbeiten"),
+      screen.getByText("Text bearbeiten"),
     );
 
     fireEvent.press(screen.getByText("Text aendern"));
 
     fireEvent.press(
-      screen.getByText("Im Backend speichern"),
+      screen.getByText("Speichern"),
     );
 
     await waitFor(() => {
@@ -324,11 +324,11 @@ describe("BackendTextBlockEditorV2 UI", () => {
     );
 
     fireEvent.press(
-      screen.getByText("Backend-Text bearbeiten"),
+      screen.getByText("Text bearbeiten"),
     );
 
     fireEvent.press(
-      screen.getByText("Im Backend speichern"),
+      screen.getByText("Speichern"),
     );
 
     await waitFor(() => {
@@ -350,7 +350,7 @@ describe("BackendTextBlockEditorV2 UI", () => {
     renderEditor(<BackendTextBlockEditorV2 menuId={10} block={block} />);
 
     fireEvent.press(
-      screen.getByText("Backend-Text bearbeiten"),
+      screen.getByText("Text bearbeiten"),
     );
 
     fireEvent.press(screen.getByText("Text aendern"));
@@ -362,7 +362,7 @@ describe("BackendTextBlockEditorV2 UI", () => {
     expect(mockSave).not.toHaveBeenCalled();
 
     expect(
-      screen.getByText("Backend-Text bearbeiten"),
+      screen.getByText("Text bearbeiten"),
     ).toBeTruthy();
   });
 
@@ -373,7 +373,7 @@ describe("BackendTextBlockEditorV2 UI", () => {
     );
 
     fireEvent.press(
-      screen.getByText("Backend-Text bearbeiten"),
+      screen.getByText("Text bearbeiten"),
     );
 
     act(() => {
@@ -383,7 +383,7 @@ describe("BackendTextBlockEditorV2 UI", () => {
     });
 
     fireEvent.press(
-      screen.getByText("Im Backend speichern"),
+      screen.getByText("Speichern"),
     );
 
     expect(mockSave).not.toHaveBeenCalled();
@@ -402,11 +402,11 @@ describe("BackendTextBlockEditorV2 UI", () => {
     );
 
     fireEvent.press(
-      screen.getByText("Backend-Text bearbeiten"),
+      screen.getByText("Text bearbeiten"),
     );
 
     fireEvent.press(
-      screen.getByText("Im Backend speichern"),
+      screen.getByText("Speichern"),
     );
 
     await waitFor(() => {
@@ -417,7 +417,7 @@ describe("BackendTextBlockEditorV2 UI", () => {
     expect(mockSave).toHaveBeenCalledTimes(1);
 
     fireEvent.press(
-      screen.getByText("Im Backend speichern"),
+      screen.getByText("Speichern"),
     );
 
     expect(mockSave).toHaveBeenCalledTimes(1);
@@ -429,11 +429,11 @@ describe("BackendTextBlockEditorV2 UI", () => {
     );
 
     fireEvent.press(
-      screen.getByText("Backend-Text bearbeiten"),
+      screen.getByText("Text bearbeiten"),
     );
 
     fireEvent.press(
-      screen.getByText("Im Backend speichern"),
+      screen.getByText("Speichern"),
     );
 
     await waitFor(() => {

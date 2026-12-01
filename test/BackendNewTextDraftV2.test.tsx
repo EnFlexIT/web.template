@@ -69,7 +69,7 @@ describe("BackendNewTextDraftV2 Tiptap reuse", () => {
       />
     );
 
-    fireEvent.press(screen.getByText("Neuen Textinhalt hinzufügen"));
+    fireEvent.press(screen.getByText("Neuer Text"));
     fireEvent.press(screen.getByText("TipTap: <p></p>"));
 
     expect(screen.getByText("TipTap: <p>Mein Entwurf</p>")).toBeTruthy();
@@ -81,7 +81,7 @@ describe("BackendNewTextDraftV2 Tiptap reuse", () => {
       });
 
       expect(screen.getByText("Discard draft")).toBeTruthy();
-      expect(screen.getByText("Save online")).toBeTruthy();
+      expect(screen.getByText("Save")).toBeTruthy();
       expect(screen.getByText("TipTap: <p>Mein Entwurf</p>")).toBeTruthy();
       expect(screen.queryByText("Entwurf verwerfen")).toBeNull();
     } finally {
@@ -91,29 +91,29 @@ describe("BackendNewTextDraftV2 Tiptap reuse", () => {
     }
 
     expect(screen.getByText("Entwurf verwerfen")).toBeTruthy();
-    expect(screen.getByText("Online speichern")).toBeTruthy();
+    expect(screen.getByText("Speichern")).toBeTruthy();
     expect(screen.getByText("TipTap: <p>Mein Entwurf</p>")).toBeTruthy();
   });
 
   it("uses the existing rich text editor instead of a raw HTML text input", () => {
     render(<BackendNewTextDraftV2 menuId={10003} position={1} getState={() => ({} as any)} onSaved={async () => {}} />);
-    fireEvent.press(screen.getByText("Neuen Textinhalt hinzufügen"));
+    fireEvent.press(screen.getByText("Neuer Text"));
     expect(screen.getByText("TipTap: <p></p>")).toBeTruthy();
     expect(screen.queryByText("Vorschau anzeigen")).toBeNull();
     expect(screen.queryByText("Im Backend speichern")).toBeNull();
   });
   it("does not use a separate preview button", () => {
     render(<BackendNewTextDraftV2 menuId={10003} position={1} getState={() => ({} as any)} onSaved={async () => {}} />);
-    fireEvent.press(screen.getByText("Neuen Textinhalt hinzufügen"));
+    fireEvent.press(screen.getByText("Neuer Text"));
     expect(screen.queryByText("Vorschau anzeigen")).toBeNull();
   });
   it("updates the local draft and supports discard without an API call", () => {
     render(<BackendNewTextDraftV2 menuId={10003} position={1} getState={() => ({} as any)} onSaved={async () => {}} />);
-    fireEvent.press(screen.getByText("Neuen Textinhalt hinzufügen"));
+    fireEvent.press(screen.getByText("Neuer Text"));
     fireEvent.press(screen.getByText("TipTap: <p></p>"));
     expect(screen.getByText("TipTap: <p>Mein Entwurf</p>")).toBeTruthy();
     fireEvent.press(screen.getByText("Entwurf verwerfen"));
-    fireEvent.press(screen.getByText("Neuen Textinhalt hinzufügen"));
+    fireEvent.press(screen.getByText("Neuer Text"));
     expect(screen.getByText("TipTap: <p></p>")).toBeTruthy();
   });
 });
