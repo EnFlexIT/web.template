@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useEffect } from "react";
 
 import { Dropdown } from "@design-system";
@@ -50,6 +51,7 @@ import {
  * Neither selection grants backend permissions.
  */
 export function UnifiedRoleSwitcher() {
+  const { t } = useTranslation(["Editor"]);
   const dispatch = useAppDispatch();
 
   const isLoggedIn = useAppSelector(
@@ -180,7 +182,7 @@ export function UnifiedRoleSwitcher() {
 
   const backendHeading = "heading:backend";
 
-  options[backendHeading] = "BACKEND-ROLLEN";
+  options[backendHeading] = t("roleSwitcher.backendRoles");
   disabledOptions.push(backendHeading);
 
   if (backendStatus === "ready") {
@@ -207,10 +209,10 @@ export function UnifiedRoleSwitcher() {
 
     options[key] =
       backendStatus === "error"
-        ? "Rollen nicht verfügbar"
+        ? t("roleSwitcher.unavailable")
         : pendingBackendRole
-          ? "Rollen werden geprüft ..."
-          : "Rollen werden geladen ...";
+          ? t("roleSwitcher.checking")
+          : t("roleSwitcher.loading");
 
     disabledOptions.push(key);
   }
@@ -218,11 +220,11 @@ export function UnifiedRoleSwitcher() {
   if (groupRoles.length > 0) {
     const groupHeading = "heading:group";
 
-    options[groupHeading] = "GRUPPENROLLEN";
+    options[groupHeading] = t("roleSwitcher.groupRoles");
     disabledOptions.push(groupHeading);
 
     options["group:public"] =
-      `${groupRole === null ? "✓ " : "   "}Öffentlich`;
+      `${groupRole === null ? "✓ " : "   "}${t("roleSwitcher.public")}`;
 
     groupRoles.forEach((role, index) => {
       options[`group:${index}`] =
@@ -234,12 +236,12 @@ export function UnifiedRoleSwitcher() {
     backendStatus === "ready"
       ? ROLE_LABELS[backendRole]
       : backendStatus === "error"
-        ? "Rollen nicht verfügbar"
-        : "Rollen werden geprüft";
+        ? t("roleSwitcher.unavailable")
+        : t("roleSwitcher.checking");
 
   const groupLabel =
     groupRoles.length > 0
-      ? groupRole ?? "Öffentlich"
+      ? groupRole ?? t("roleSwitcher.public")
       : null;
 
   const triggerLabel = groupLabel

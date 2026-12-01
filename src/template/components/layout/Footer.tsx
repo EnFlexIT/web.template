@@ -74,12 +74,12 @@ export function Footer() {
   const dispatch = useAppDispatch();
   const canUseContentEditor = useAppSelector(selectCanEditInUiPreview);
   const {
-    request: editorRequest,
+
     backendWorkspaceActive,
     backendEditorHidden,
     toggleBackendEditor,
-    openPanel,
-    closePanel,
+
+
     toggleConsoleFromFooter,
   } = useLocalContentEditorPanel();
   const { t } = useTranslation(["Login"]);
@@ -113,11 +113,11 @@ export function Footer() {
   Platform.OS === "web" && width >= 1024 &&!isMobileShellRuntime();
   const showContentEditorButton =
     showDeveloperConsoleButton &&
-    canUseContentEditor;
+    canUseContentEditor &&
+    backendWorkspaceActive;
 
-  const editorButtonActive = backendWorkspaceActive
-    ? !backendEditorHidden
-    : editorRequest !== null;
+  const editorButtonActive =
+    showContentEditorButton && !backendEditorHidden;
 
   useEffect(() => {
     async function loadReleaseType() {
@@ -336,20 +336,7 @@ export function Footer() {
 
     dispatch(closeNotificationPopup());
 
-    if (backendWorkspaceActive) {
-      toggleBackendEditor();
-      return;
-    }
-
-    if (editorRequest) {
-      closePanel();
-    } else {
-      openPanel({
-        kind: "create",
-        parentId: "static:3900",
-        mode: "folder",
-      });
-    }
+    toggleBackendEditor();
   }
 
   function handleDeveloperConsoleButtonPress() {

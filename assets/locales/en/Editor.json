@@ -1,4 +1,6 @@
 {
+  "editorEntry": {"selectMenu":"Please select a menu to edit its content.","invalidMenu":"The selected menu is invalid.","notAuthorized":"You do not have permission to edit this content."},
+  "roleSwitcher": {"backendRoles":"BACKEND ROLES","groupRoles":"GROUP ROLES","public":"Public","unavailable":"Roles unavailable","checking":"Checking roles ...","loading":"Loading roles ..."},
   "contentTransfer": {
     "sharedAborted": "Save aborted. No backend write attempt was started.",
     "sharedBusy": "Another content operation is currently running.",

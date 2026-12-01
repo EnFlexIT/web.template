@@ -109,6 +109,8 @@ export function BackendMenuContentScreenV2({
 }: BackendMenuContentScreenV2Props) {
   const { t } = useTranslation(["Editor"]);
   const editorMode = mode === "editor";
+  const [textSectionExpanded, setTextSectionExpanded] =
+    useState(true);
   const { width: windowWidth } = useWindowDimensions();
   const desktopSelectionEnabled = windowWidth >= 900;
   const panel = useOptionalLocalContentEditorPanel();
@@ -1080,6 +1082,54 @@ export function BackendMenuContentScreenV2({
           </ThemedText>
         )}
 
+        <View
+          style={editorMode ? {
+            padding: 14,
+            gap: 12,
+            borderWidth: 1,
+            borderRadius: 8,
+            borderColor: "rgba(128,128,128,0.28)",
+          } : {
+            gap: 16,
+          }}
+        >
+          {editorMode && (
+            <Pressable
+              testID="backend-text-section-toggle"
+              accessibilityRole="button"
+              accessibilityLabel={t("backendContent.selectedText")}
+              accessibilityState={{
+                expanded: textSectionExpanded,
+              }}
+              onPress={() => setTextSectionExpanded(value => !value)}
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                minHeight: 36,
+                gap: 8,
+              }}
+            >
+              <ThemedText style={{
+                fontSize: 16,
+                fontWeight: "600",
+              }}>
+                {t("backendContent.selectedText")}
+              </ThemedText>
+
+              <ThemedText>
+                {textSectionExpanded ? "\u25B2" : "\u25BC"}
+              </ThemedText>
+            </Pressable>
+          )}
+
+          <View style={{
+            gap: editorMode ? 10 : 16,
+            display: editorMode && !textSectionExpanded
+              ? "none"
+              : "flex",
+          }}>
+
 
         {editorMode &&
           canMove &&
@@ -1088,19 +1138,7 @@ export function BackendMenuContentScreenV2({
           !moving &&
           !removing &&
           !hasLocalReorder && (
-          <View style={{
-            gap: 12,
-            padding: 14,
-            borderWidth: 1,
-            borderColor: "rgba(128,128,128,0.28)",
-            borderRadius: 8,
-          }}>
-            <ThemedText style={{
-              fontSize: 16,
-              fontWeight: "600",
-            }}>
-              {t("backendContent.addSection")}
-            </ThemedText>
+          <View style={{ gap: 8 }}>
 
           <BackendNewTextDraftV2
             key={scopeKey}
@@ -1286,11 +1324,7 @@ export function BackendMenuContentScreenV2({
           <View
             testID="backend-desktop-no-selection"
             style={{
-              padding: 12,
-              gap: 12,
-              borderWidth: 1,
-              borderColor: "rgba(128,128,128,0.28)",
-              borderRadius: 8,
+              gap: 8,
             }}
           >
             <View
@@ -1400,11 +1434,7 @@ export function BackendMenuContentScreenV2({
                 <View style={{ gap: 16 }}>
                   <View
                     style={{
-                      gap: 12,
-                      padding: 14,
-                      borderWidth: 1,
-                      borderRadius: 8,
-                      borderColor: "rgba(128,128,128,0.28)",
+                      gap: 8,
                     }}
                   >
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
@@ -1436,7 +1466,7 @@ export function BackendMenuContentScreenV2({
                   }}
                 >
                   <ThemedText style={{ fontSize: 16, fontWeight: "600" }}>
-                    {desktopEditorMode ? t("backendContent.selectedText") : t("backendContent.textContent", { id: index + 1 })}
+                    {desktopEditorMode ? t("backendContent.editText") : t("backendContent.textContent", { id: index + 1 })}
                   </ThemedText>
                   <ThemedText>
                     {!block.editable ? t("backendContent.locked") + "  " : ""}
@@ -1501,19 +1531,7 @@ export function BackendMenuContentScreenV2({
               )}
                   </View>
 
-                <View style={{
-                  gap: 12,
-                  padding: 14,
-                  borderWidth: 1,
-                  borderRadius: 8,
-                  borderColor: "rgba(128,128,128,0.28)",
-                }}>
-                  <ThemedText style={{
-                    fontSize: 16,
-                    fontWeight: "600",
-                  }}>
-                    {t("backendContent.manageSection")}
-                  </ThemedText>
+                <View style={{ gap: 8 }}>
 
                 <View style={{
                   flexDirection: "row",
@@ -1608,6 +1626,8 @@ export function BackendMenuContentScreenV2({
             <ContentTextBlockViewer html={liveNewHtml} />
           </View>
         )}
+          </View>
+        </View>
       </View>
     </ScrollView>
   );

@@ -105,11 +105,7 @@ import {
 } from "@/template/editor/context/LocalContentPreviewContext";
 
 import { selectCanEditInUiPreview } from "@/template/state/authorization/selectUiPreviewMode";
-import { useLocalContentEditorPanel } from "@/template/editor/context/LocalContentEditorPanelContext";
-
 import { Dropdown } from "@/template/components/design-system/ui-elements/Dropdown";
-import { useOptionalSharedLocalEditorDraft } from "@/template/editor/context/LocalEditorDraftContext";
-import { setContentMenuVisibility } from "@/template/editor/utils/setContentMenuVisibility";
 import { filterVisibleLocalContent } from "@/template/editor/utils/filterVisibleLocalContent";
 
 interface DrawerItemProps {
@@ -480,77 +476,11 @@ export function Navigation({
     useNavigation<NavigationProp<ParamListBase>>();
 
 
-  const { openPanel } = useLocalContentEditorPanel();
-  const localDraftState = useOptionalSharedLocalEditorDraft();
+
+
 
   const onLocalPagePress = (pageId: string) => {
     localNavigation.navigate("LocalContentPreview", { pageId });
-  };
-
-  const localRequestCounter = React.useRef(0);
-
-
-  const onLocalCreate = (
-    createMode: "folder" | "page",
-    parentId: string,
-  ) => {
-    if (!canUseContentEditor) return;
-
-    if (createMode === "folder" || createMode === "page") {
-      openPanel({ kind: "create", parentId, mode: createMode });
-      return;
-    }
-
-    localRequestCounter.current += 1;
-    localNavigation.navigate("3027", {
-      createMode,
-      parentId,
-      requestId: `${Date.now()}-${localRequestCounter.current}`,
-    });
-  };
-
-  const onLocalManage = (
-    entryId: string,
-    manageAction: "rename" | "move" | "delete" | "open" | "visibility" = "open",
-  ) => {
-    if (!isLoggedIn || !canUseContentEditor) return;
-
-    if (manageAction === "visibility") {
-      if (!localDraftState || localDraftState.status !== "ready") return;
-
-      localDraftState.setDraft(previous => {
-        const entry = previous.entries.find(item => item.id === entryId);
-        if (!entry || entry.source !== "content") return previous;
-
-        const result = setContentMenuVisibility(
-          previous,
-          entryId,
-          entry.hidden !== true,
-        );
-
-        return result.ok ? result.draft : previous;
-      });
-      return;
-    }
-
-    if (
-      manageAction === "rename" ||
-      manageAction === "move" ||
-      manageAction === "delete" ||
-      manageAction === "open"
-    ) {
-      openPanel({ kind: "manage", entryId, action: manageAction });
-      return;
-    }
-
-    localRequestCounter.current += 1;
-
-    localNavigation.navigate("3027", {
-      parentId: entryId,
-      createMode: undefined,
-      manageAction,
-      requestId: `manage-${Date.now()}-${localRequestCounter.current}`,
-    });
   };
 
   const availableRootMenus =
@@ -578,9 +508,8 @@ export function Navigation({
   const canUseContentEditor =
     useAppSelector(selectCanEditInUiPreview);
 
-  const localPreviewRoots = canUseContentEditor
-    ? localPreview.roots
-    : filterVisibleLocalContent(localPreview.roots);
+  const localPreviewRoots =
+    filterVisibleLocalContent(localPreview.roots);
 
   const visibleRootMenus =
     filterVisibleMenuRoots(
@@ -674,8 +603,8 @@ export function Navigation({
               showIcons={showIcons}
               localPreviewRoots={localPreviewRoots}
               onLocalPagePress={onLocalPagePress}
-              onLocalCreate={onLocalCreate}
-              onLocalManage={onLocalManage}
+              onLocalCreate={undefined}
+              onLocalManage={undefined}
             />
           ))}
         </View>

@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Dropdown } from "@design-system";
 
 import {
@@ -23,6 +24,7 @@ import {
  * Does not grant or modify backend permissions.
  */
 export function GroupRoleSwitcher() {
+  const { t } = useTranslation(["Editor"]);
   const dispatch = useAppDispatch();
 
   const roles = useAppSelector(
@@ -38,7 +40,7 @@ export function GroupRoleSwitcher() {
   }
 
   const options: Record<string, string> = {
-    "": "Öffentlich",
+    "": t("roleSwitcher.public"),
   };
 
   for (const role of roles) {

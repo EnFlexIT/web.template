@@ -1,3 +1,4 @@
+import { ThemedText as RootMenuThemedText } from "@/template/components/design-system/themed/ThemedText";
 import React, { useState } from "react";
 
 import {
@@ -78,9 +79,9 @@ export function BackendRootMenuCreateActionV2() {
             paddingVertical: 10,
           }}
         >
-          <Text>
+          <RootMenuThemedText>
             + {t("create.rootAction")}
-          </Text>
+          </RootMenuThemedText>
         </Pressable>
       </View>
 

@@ -1,4 +1,6 @@
 {
+  "editorEntry": {"selectMenu":"Bitte wähle ein Menü aus, um Inhalte zu bearbeiten.","invalidMenu":"Das ausgewählte Menü ist ungültig.","notAuthorized":"Du hast keine Berechtigung, diese Inhalte zu bearbeiten."},
+  "roleSwitcher": {"backendRoles":"BACKEND-ROLLEN","groupRoles":"GRUPPENROLLEN","public":"Öffentlich","unavailable":"Rollen nicht verfügbar","checking":"Rollen werden geprüft ...","loading":"Rollen werden geladen ..."},
   "contentTransfer": {
     "sharedAborted": "Speichern abgebrochen. Es wurde kein Backend-Schreibversuch gestartet.",
     "sharedBusy": "Eine andere Inhaltsoperation wird gerade ausgeführt.",

@@ -8,12 +8,10 @@ import { useWindowDimensions, View } from "react-native";
 import { getBackendEditorPanelWidth } from "../layout/getBackendEditorPanelWidth";
 import { useNavigationState } from "@react-navigation/native";
 
-import {
-  LocalContentEditorPanel,
-} from "./LocalContentEditorPanel";
+
 
 /**
- * Keeps the local panel separate from the V2 backend editor.
+ * Displays only the V2 backend editor.
  * Does not close or discard local editor requests or drafts.
  */
 export function RouteAwareLocalEditorPanel({
@@ -53,19 +51,7 @@ export function RouteAwareLocalEditorPanel({
 
   return (
     <>
-      <View
-      style={
-        isBackendEditor
-          ? { display: "none" }
-          : {
-              alignSelf: "stretch",
-              height: "100%",
-              minHeight: 0,
-            }
-      }
-    >
-      <LocalContentEditorPanel />
-      </View>
+
       {isBackendEditor && canEditBackend && (
         <View
           style={{

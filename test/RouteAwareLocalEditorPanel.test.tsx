@@ -71,25 +71,20 @@ describe("RouteAwareLocalEditorPanel", () => {
     mockSelector.mockReturnValue(true);
   });
 
-  it("hides the local panel on a V2 backend editor route", () => {
+  it("renders only the backend editor on a V2 route", () => {
     setRoute("3027", { backendMenuId: 10003 });
 
     const tree = render(<RouteAwareLocalEditorPanel />);
     expect(tree.getByText("Backend-Editor-10003")).toBeTruthy();
-    const nodes = tree.toJSON();
-    expect(Array.isArray(nodes)).toBe(true);
-    expect((nodes as any[])[0]).toMatchObject({
-      props: { style: { display: "none" } },
-    });
+    expect(tree.queryByText("Lokales Panel")).toBeNull();
   });
 
-  it("keeps local panel available on other routes", () => {
+  it("does not render a legacy panel on other routes", () => {
     setRoute("10003");
 
     const tree = render(<RouteAwareLocalEditorPanel />);
-    expect(tree.toJSON()).toMatchObject({
-      props: {},
-    });
+    expect(tree.queryByText("Lokales Panel")).toBeNull();
+    expect(tree.toJSON()).toBeNull();
   });
 
   it("does not mount backend editor without permission", () => {
@@ -99,12 +94,11 @@ describe("RouteAwareLocalEditorPanel", () => {
     expect(tree.queryByText("Backend-Editor-10003")).toBeNull();
   });
 
-  it("does not hide the panel on local route 3027", () => {
+  it("does not render a legacy panel on route 3027 without backend menu", () => {
     setRoute("3027", {});
 
     const tree = render(<RouteAwareLocalEditorPanel />);
-    expect(tree.toJSON()).toMatchObject({
-      props: {},
-    });
+    expect(tree.queryByText("Lokales Panel")).toBeNull();
+    expect(tree.toJSON()).toBeNull();
   });
 });
