@@ -1089,7 +1089,10 @@ export function BackendMenuContentScreenV2({
             menuId={menuId}
             position={blocks.length + 1}
             getState={getState}
-            onSaved={reload}
+            onSaved={async () => {
+                        await reload();
+                        requestRefresh(menuId);
+                      }}
           />
         )}
 
@@ -1514,7 +1517,10 @@ export function BackendMenuContentScreenV2({
                           ? desktopEditRequest.version
                           : 0
                       }
-                      onSaved={reload}
+                      onSaved={async () => {
+                        await reload();
+                        requestRefresh(menuId);
+                      }}
                       onDraftChange={value =>
                         setLiveBlockHtml(menuId, block.backendContentId, value)
                       }
