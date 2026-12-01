@@ -1,8 +1,10 @@
 import { BackendMenuTreeV2 } from "../components/BackendMenuTreeV2";
+import { BackendContentTransferV2 } from "../components/BackendContentTransferV2";
 import { useTranslation } from "react-i18next";
 import React, {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -74,7 +76,18 @@ import {
 import { BackendNewTextDraftV2 } from "../components/BackendNewTextDraftV2";
 import { getNextAccordionSelection } from "../layout/backendAccordionSelection";
 
-import { useBackendLiveContent } from "../context/BackendContentLivePreviewContext";
+import {
+  useBackendLiveContent,
+  useBackendContentOperationV2,
+} from "../context/BackendContentLivePreviewContext";
+
+import type {
+  BackendContentOperationOutcome,
+} from "../adapters/backendContentOperationCoordinatorV2";
+
+import {
+  selectCanEditInUiPreview,
+} from "@/template/state/authorization/selectUiPreviewMode";
 
 export interface BackendMenuContentScreenV2Props {
   menuId: number;
@@ -111,6 +124,19 @@ export function BackendMenuContentScreenV2({
     setDesktopEditorStatus,
   } = useBackendLiveContent();
 
+  const {
+    phase: operationPhase,
+    available: operationAvailable,
+    beginOperation,
+    isOperationOwner,
+    markWriteStarted,
+    finishOperation,
+    isOperationBlocked,
+  } = useBackendContentOperationV2();
+
+  const operationBlocked =
+    !operationAvailable || operationPhase !== "idle";
+
   const selectedBlockId = getSelectedBlockId(menuId);
   const desktopEditorMode = editorMode && desktopSelectionEnabled;
   const liveNewHtml = getLiveNewHtml(menuId);
@@ -133,6 +159,16 @@ export function BackendMenuContentScreenV2({
   // Updated during render, so a late async response sees the current scope.
   const currentMoveScopeRef = useRef(scopeKey);
   currentMoveScopeRef.current = scopeKey;
+
+  const screenMountedRef = useRef(false);
+
+  useLayoutEffect(() => {
+    screenMountedRef.current = true;
+
+    return () => {
+      screenMountedRef.current = false;
+    };
+  }, []);
 
   const [blocks, setBlocks] = useState<BackendEditorBlockV2[]>([]);
   const [expandedBlockId, setExpandedBlockId] = useState<number | null>(null);
@@ -190,6 +226,8 @@ export function BackendMenuContentScreenV2({
     const context = selectBackendContentWriteContext(state);
 
     return (
+      state.backendRoles.status === "ready" &&
+      selectCanEditInUiPreview(state) &&
       context.isLoggedIn &&
       context.canEdit &&
       !context.isSwitchingServer &&
@@ -325,6 +363,8 @@ export function BackendMenuContentScreenV2({
     elementId: number,
     direction: ReorderDirection,
   ) => {
+    if (isOperationBlocked()) return;
+
     if (
       moveBusyRef.current ||
       removeBusyRef.current ||
@@ -392,6 +432,14 @@ export function BackendMenuContentScreenV2({
   };
 
   const confirmMove = async () => {
+    if (
+      !screenMountedRef.current ||
+      !editorMode ||
+      currentMoveScopeRef.current !== scopeKey ||
+      isOperationBlocked()
+    ) {
+      return;
+    }
     const pending = pendingMove;
 
     if (
@@ -406,7 +454,34 @@ export function BackendMenuContentScreenV2({
       return;
     }
 
-    const moveScope = currentMoveScopeRef.current;
+
+    const originalGuard = createOperationGuard();
+    const isSessionCurrent = () => {
+      const state = getState();
+
+      return (
+        screenMountedRef.current &&
+        originalGuard() &&
+        state.backendRoles.status === "ready" &&
+        selectCanEditInUiPreview(state)
+      );
+    };
+
+    if (!isSessionCurrent()) return;
+
+    const token = beginOperation(
+      "reorder",
+      [menuId],
+    );
+
+    if (token === null) return;
+
+    const isCurrent = () =>
+      isSessionCurrent() &&
+      isOperationOwner(token);
+
+    let outcome: BackendContentOperationOutcome = "aborted";
+    let writeStarted = false;
 
     moveBusyRef.current = true;
     setMoving(true);
@@ -450,23 +525,40 @@ export function BackendMenuContentScreenV2({
             menuId,
             getState,
           }),
-        move: request =>
-          moveBackendContentElementFromStoreV2({
+        move: request => {
+          if (!isCurrent()) {
+            throw new Error("Content operation is stale");
+          }
+
+          if (!isCurrent() || !markWriteStarted(token)) {
+            throw new Error("Content operation is stale");
+          }
+
+          writeStarted = true;
+
+          return moveBackendContentElementFromStoreV2({
             request,
             getState,
-          }),
-        isCurrent: createOperationGuard(),
+          });
+        },
+        isCurrent,
       });
 
+      outcome = "verified";
+
+      if (!isCurrent()) {
+        return;
+      }
+
       // A response from an old menu/session must not update this view.
-      if (currentMoveScopeRef.current !== moveScope) {
+      if (!isCurrent()) {
         return;
       }
 
       try {
         await reload();
 
-        if (currentMoveScopeRef.current !== moveScope) {
+        if (!isCurrent()) {
           return;
         }
 
@@ -474,7 +566,7 @@ export function BackendMenuContentScreenV2({
           "backendContent.orderReloaded",
         );
       } catch {
-        if (currentMoveScopeRef.current !== moveScope) {
+        if (!isCurrent()) {
           return;
         }
 
@@ -483,7 +575,7 @@ export function BackendMenuContentScreenV2({
         );
       }
     } catch {
-      if (currentMoveScopeRef.current !== moveScope) {
+      if (!isCurrent()) {
         return;
       }
 
@@ -497,8 +589,21 @@ export function BackendMenuContentScreenV2({
         // reload() already displays its own loading error.
       }
     } finally {
+      if (writeStarted && outcome !== "verified") {
+        outcome = "uncertain";
+      }
+
+      // The write result remains session-scoped.
+      // Local busy state belongs to this mounted screen.
+      const canUpdateUi = screenMountedRef.current;
+
+      finishOperation(token, outcome);
+
       moveBusyRef.current = false;
-      setMoving(false);
+
+      if (canUpdateUi) {
+        setMoving(false);
+      }
     }
   };
 
@@ -515,6 +620,14 @@ export function BackendMenuContentScreenV2({
     });
 
   const saveLiveOrder = async () => {
+    if (
+      !screenMountedRef.current ||
+      !editorMode ||
+      currentMoveScopeRef.current !== scopeKey ||
+      isOperationBlocked()
+    ) {
+      return;
+    }
     if (
       !desktopEditorMode ||
       !hasLocalReorder ||
@@ -537,10 +650,36 @@ export function BackendMenuContentScreenV2({
       return;
     }
 
-    const saveScope = currentMoveScopeRef.current;
     const desiredIds = [...liveOrder];
-    const isCurrent = createOperationGuard();
+    const originalGuard = createOperationGuard();
     let backendVerified = false;
+
+    const isSessionCurrent = () => {
+      const state = getState();
+
+      return (
+        screenMountedRef.current &&
+        originalGuard() &&
+        state.backendRoles.status === "ready" &&
+        selectCanEditInUiPreview(state)
+      );
+    };
+
+    if (!isSessionCurrent()) return;
+
+    const token = beginOperation(
+      "reorder",
+      [menuId],
+    );
+
+    if (token === null) return;
+
+    const isCurrent = () =>
+      isSessionCurrent() &&
+      isOperationOwner(token);
+
+    let outcome: BackendContentOperationOutcome = "aborted";
+    let writeStarted = false;
 
     moveBusyRef.current = true;
     setMoving(true);
@@ -557,24 +696,41 @@ export function BackendMenuContentScreenV2({
             menuId,
             getState,
           }),
-        move: request =>
-          moveBackendContentElementFromStoreV2({
+        move: request => {
+          if (!isCurrent()) {
+            throw new Error("Content operation is stale");
+          }
+
+          if (!isCurrent() || !markWriteStarted(token)) {
+            throw new Error("Content operation is stale");
+          }
+
+          writeStarted = true;
+
+          return moveBackendContentElementFromStoreV2({
             request,
             getState,
-          }),
+          });
+        },
         isCurrent,
       });
 
+      outcome = "verified";
+
+      if (!isCurrent()) {
+        return;
+      }
+
       backendVerified = true;
 
-      if (currentMoveScopeRef.current !== saveScope) {
+      if (!isCurrent()) {
         return;
       }
 
       // Backend wurde bestätigt. Jetzt die Anzeige aktualisieren.
       await reload();
 
-      if (currentMoveScopeRef.current !== saveScope) {
+      if (!isCurrent()) {
         return;
       }
 
@@ -585,7 +741,7 @@ export function BackendMenuContentScreenV2({
         "backendContent.orderSaved",
       );
     } catch (error) {
-      if (currentMoveScopeRef.current !== saveScope) {
+      if (!isCurrent()) {
         return;
       }
 
@@ -620,11 +776,26 @@ export function BackendMenuContentScreenV2({
         );
       }
     } finally {
+      if (writeStarted && outcome !== "verified") {
+        outcome = "uncertain";
+      }
+
+      // The write result remains session-scoped.
+      // Local busy state belongs to this mounted screen.
+      const canUpdateUi = screenMountedRef.current;
+
+      finishOperation(token, outcome);
+
       moveBusyRef.current = false;
-      setMoving(false);
+
+      if (canUpdateUi) {
+        setMoving(false);
+      }
     }
   };
   const requestRemoval = (elementId: number) => {
+    if (isOperationBlocked()) return;
+
     if (desktopEditorMode && hasLocalReorder) {
       setRemoveMessage(
         "backendContent.unsavedOrder",
@@ -670,6 +841,14 @@ export function BackendMenuContentScreenV2({
   };
 
   const confirmRemoval = async () => {
+    if (
+      !screenMountedRef.current ||
+      !editorMode ||
+      currentMoveScopeRef.current !== scopeKey ||
+      isOperationBlocked()
+    ) {
+      return;
+    }
     if (hasLocalReorder) {
       setPendingRemoval(null);
 
@@ -719,7 +898,34 @@ export function BackendMenuContentScreenV2({
       return;
     }
 
-    const removalScope = currentMoveScopeRef.current;
+
+    const originalGuard = createOperationGuard();
+    const isSessionCurrent = () => {
+      const state = getState();
+
+      return (
+        screenMountedRef.current &&
+        originalGuard() &&
+        state.backendRoles.status === "ready" &&
+        selectCanEditInUiPreview(state)
+      );
+    };
+
+    if (!isSessionCurrent()) return;
+
+    const token = beginOperation(
+      "remove",
+      [menuId],
+    );
+
+    if (token === null) return;
+
+    const isCurrent = () =>
+      isSessionCurrent() &&
+      isOperationOwner(token);
+
+    let outcome: BackendContentOperationOutcome = "aborted";
+    let writeStarted = false;
 
     removeBusyRef.current = true;
     setRemoving(true);
@@ -735,16 +941,33 @@ export function BackendMenuContentScreenV2({
             menuId,
             getState,
           }),
-        remove: () =>
-          removeBackendContentAssignmentFromStoreV2({
+        remove: () => {
+          if (!isCurrent()) {
+            throw new Error("Content operation is stale");
+          }
+
+          if (!isCurrent() || !markWriteStarted(token)) {
+            throw new Error("Content operation is stale");
+          }
+
+          writeStarted = true;
+
+          return removeBackendContentAssignmentFromStoreV2({
             menuId,
             elementId: pending.elementId,
             getState,
-          }),
-        isCurrent: createOperationGuard(),
+          });
+        },
+        isCurrent,
       });
 
-      if (currentMoveScopeRef.current !== removalScope) {
+      outcome = "verified";
+
+      if (!isCurrent()) {
+        return;
+      }
+
+      if (!isCurrent()) {
         return;
       }
 
@@ -758,7 +981,7 @@ export function BackendMenuContentScreenV2({
         "backendContent.removeSuccess",
       );
     } catch (error: unknown) {
-      if (currentMoveScopeRef.current !== removalScope) {
+      if (!isCurrent()) {
         return;
       }
 
@@ -778,8 +1001,21 @@ export function BackendMenuContentScreenV2({
       setRemoveMessage("backendContent.removeUncertain");
 
     } finally {
+      if (writeStarted && outcome !== "verified") {
+        outcome = "uncertain";
+      }
+
+      // The write result remains session-scoped.
+      // Local busy state belongs to this mounted screen.
+      const canUpdateUi = screenMountedRef.current;
+
+      finishOperation(token, outcome);
+
       removeBusyRef.current = false;
-      setRemoving(false);
+
+      if (canUpdateUi) {
+        setRemoving(false);
+      }
     }
   };
   const renderMoveActions = (
@@ -787,7 +1023,14 @@ export function BackendMenuContentScreenV2({
     index: number,
     compact = false,
   ) => {
-    if (!canMove || moving || removing || !ready || loading) {
+    if (
+      operationBlocked ||
+      !canMove ||
+      moving ||
+      removing ||
+      !ready ||
+      loading
+    ) {
       return null;
     }
 
@@ -946,6 +1189,7 @@ export function BackendMenuContentScreenV2({
             >
               <ActionButton
                 label={t("backendContent.confirmRemove")}
+                disabled={operationBlocked}
                 onPress={() => void confirmRemoval()}
               />
 
@@ -963,7 +1207,8 @@ export function BackendMenuContentScreenV2({
             <ThemedText>{t("backendContent.orderPreview")}</ThemedText>
             <ActionButton
               label={t("backendContent.saveOrder")}
-              onPress={() => void saveLiveOrder()}
+              disabled={operationBlocked}
+                onPress={() => void saveLiveOrder()}
             />
             <ActionButton
               label={t("backendContent.discardOrder")}
@@ -994,6 +1239,7 @@ export function BackendMenuContentScreenV2({
             <View style={{ flexDirection: "row", gap: 8 }}>
               <ActionButton
                 label={t("backendContent.confirmMove")}
+                disabled={operationBlocked}
                 onPress={() => void confirmMove()}
               />
               <ActionButton
@@ -1193,7 +1439,7 @@ export function BackendMenuContentScreenV2({
                     tooltip={!block.editable
                        ? t("backendContent.removeLocked")
                        : t("backendContent.remove")}
-                    disabled={desktopEditorMode && (!block.editable || hasLocalReorder)}
+                    disabled={operationBlocked || (desktopEditorMode && (!block.editable || hasLocalReorder))}
                     variant="secondary"
                     onPress={() => requestRemoval(block.backendContentId)}
                   />
@@ -1232,10 +1478,35 @@ export function BackendMenuContentScreenV2({
                 </Pressable>
               )}
 
+              {editorMode &&
+                canMove &&
+                block.editable &&
+                expanded &&
+                !loading &&
+                !moving &&
+                !removing &&
+                !pendingMove &&
+                !pendingRemoval &&
+                !hasLocalReorder &&
+                !hasUnsavedPreview() && (
+                  <BackendContentTransferV2
+                    sourceMenuId={menuId}
+                    elementId={block.backendContentId}
+                    originalSource={blocks}
+                    getState={getState}
+                    onTransferred={(sourceId, targetId) => {
+                      requestRefresh(sourceId);
+                      requestRefresh(targetId);
+                    }}
+                  />
+                )}
+
               {editorMode && (
                 <View style={{ display: expanded ? "flex" : "none", gap: 12 }}>
                   {isHtml && block.editable ? (
                     <BackendTextBlockEditorV2
+                      key={`${scopeKey}|${block.backendContentId}`}
+                      menuId={menuId}
                       block={block}
                       desktopCompact={desktopEditorMode}
                       desktopEditRequest={

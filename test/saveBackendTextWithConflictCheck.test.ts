@@ -224,3 +224,201 @@ describe("Backend text conflict preflight", () => {
     expect(saveContent).not.toHaveBeenCalled();
   });
 });
+
+describe("Coordinated text verification", () => {
+  beforeEach(() => {
+    jest.resetAllMocks();
+    saveContent.mockResolvedValue(undefined);
+  });
+
+  it("rejects a stale operation before reading", async () => {
+    const fixture = createFixture();
+    const onWriteStarted = jest.fn();
+
+    await expect(
+      saveBackendTextWithConflictCheck({
+        elementId: 42,
+        original,
+        html: "<p>Neu</p>",
+        getState: fixture.getState,
+        isCurrent: () => false,
+        onWriteStarted,
+      }),
+    ).rejects.toThrow("stale");
+
+    expect(fixture.client.getContentElement)
+      .not.toHaveBeenCalled();
+
+    expect(saveContent).not.toHaveBeenCalled();
+    expect(onWriteStarted).not.toHaveBeenCalled();
+  });
+
+  it("blocks a write after ownership is lost during preflight", async () => {
+    const fixture = createFixture();
+    let current = true;
+
+    fixture.client.getContentElement.mockImplementationOnce(
+      async () => {
+        current = false;
+
+        return { data: { ...original } };
+      },
+    );
+
+    await expect(
+      saveBackendTextWithConflictCheck({
+        elementId: 42,
+        original,
+        html: "<p>Neu</p>",
+        getState: fixture.getState,
+        isCurrent: () => current,
+      }),
+    ).rejects.toThrow();
+
+    expect(saveContent).not.toHaveBeenCalled();
+  });
+
+  it("forwards the write callback without invoking it early", async () => {
+    const fixture = createFixture();
+    const onWriteStarted = jest.fn();
+
+    await saveBackendTextWithConflictCheck({
+      elementId: 42,
+      original,
+      html: "<p>Neu</p>",
+      getState: fixture.getState,
+      isCurrent: () => true,
+      onWriteStarted,
+    });
+
+    expect(saveContent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        isCurrent: expect.any(Function),
+        onWriteStarted,
+      }),
+    );
+
+    expect(onWriteStarted).not.toHaveBeenCalled();
+  });
+
+  it("verifies the sanitized text after saving", async () => {
+    const fixture = createFixture();
+
+    fixture.client.getContentElement
+      .mockResolvedValueOnce({ data: { ...original } })
+      .mockResolvedValueOnce({
+        data: {
+          ...original,
+          text: "<p>Neu</p>",
+        },
+      });
+
+    await expect(
+      saveBackendTextWithConflictCheck({
+        elementId: 42,
+        original,
+        html: "<p>Neu</p><script>alert(1)</script>",
+        getState: fixture.getState,
+        isCurrent: () => true,
+        verifyAfterWrite: true,
+      }),
+    ).resolves.toBeUndefined();
+
+    expect(saveContent).toHaveBeenCalledTimes(1);
+
+    expect(fixture.client.getContentElement)
+      .toHaveBeenCalledTimes(2);
+  });
+
+  it("rejects a successful response with unchanged content", async () => {
+    const fixture = createFixture();
+
+    await expect(
+      saveBackendTextWithConflictCheck({
+        elementId: 42,
+        original,
+        html: "<p>Neu</p>",
+        getState: fixture.getState,
+        isCurrent: () => true,
+        verifyAfterWrite: true,
+      }),
+    ).rejects.toThrow("could not be verified");
+
+    expect(saveContent).toHaveBeenCalledTimes(1);
+
+    expect(fixture.client.getContentElement)
+      .toHaveBeenCalledTimes(2);
+  });
+
+  it("rejects a failed verification read without retrying", async () => {
+    const fixture = createFixture();
+
+    fixture.client.getContentElement
+      .mockResolvedValueOnce({ data: { ...original } })
+      .mockRejectedValueOnce(new Error("Read unavailable"));
+
+    await expect(
+      saveBackendTextWithConflictCheck({
+        elementId: 42,
+        original,
+        html: "<p>Neu</p>",
+        getState: fixture.getState,
+        verifyAfterWrite: true,
+      }),
+    ).rejects.toThrow("Read unavailable");
+
+    expect(saveContent).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects a session change after the write", async () => {
+    const fixture = createFixture();
+
+    saveContent.mockImplementationOnce(async () => {
+      fixture.context.authGeneration += 1;
+    });
+
+    await expect(
+      saveBackendTextWithConflictCheck({
+        elementId: 42,
+        original,
+        html: "<p>Neu</p>",
+        getState: fixture.getState,
+        verifyAfterWrite: true,
+      }),
+    ).rejects.toThrow("session changed");
+
+    expect(saveContent).toHaveBeenCalledTimes(1);
+
+    expect(fixture.client.getContentElement)
+      .toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects a session change during verification", async () => {
+    const fixture = createFixture();
+
+    fixture.client.getContentElement
+      .mockResolvedValueOnce({ data: { ...original } })
+      .mockImplementationOnce(async () => {
+        fixture.context.authGeneration += 1;
+
+        return {
+          data: {
+            ...original,
+            text: "<p>Neu</p>",
+          },
+        };
+      });
+
+    await expect(
+      saveBackendTextWithConflictCheck({
+        elementId: 42,
+        original,
+        html: "<p>Neu</p>",
+        getState: fixture.getState,
+        verifyAfterWrite: true,
+      }),
+    ).rejects.toThrow("session changed");
+
+    expect(saveContent).toHaveBeenCalledTimes(1);
+  });
+});

@@ -216,4 +216,111 @@ describe("createBackendTextFromStoreV2 - sichere Erstellung", () => {
     expect(create).toHaveBeenCalledTimes(1);
     expect(get).toHaveBeenCalledTimes(1);
   });
+
+  test("operation guard blocks POST", async () => {
+    const onWriteStarted = jest.fn();
+
+    await expect(
+      createBackendTextFromStoreV2({
+        menuId: 10003,
+        position: 1,
+        html: "<p>Hallo</p>",
+        getState,
+        isCurrent: () => false,
+        onWriteStarted,
+      }),
+    ).rejects.toThrow();
+
+    expect(onWriteStarted).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
+    expect(get).not.toHaveBeenCalled();
+  });
+
+  test("empty text does not signal a write", async () => {
+    const onWriteStarted = jest.fn();
+
+    await expect(
+      createBackendTextFromStoreV2({
+        menuId: 10003,
+        position: 1,
+        html: "<p> </p>",
+        getState,
+        onWriteStarted,
+      }),
+    ).rejects.toThrow();
+
+    expect(onWriteStarted).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  test("signals POST before sending the request", async () => {
+    const onWriteStarted = jest.fn();
+
+    create.mockImplementationOnce(async () => {
+      expect(onWriteStarted).toHaveBeenCalledTimes(1);
+
+      return { data: { elementId: 20106 } };
+    });
+
+    await expect(
+      createBackendTextFromStoreV2({
+        menuId: 10003,
+        position: 1,
+        html: "<p>Hallo</p>",
+        getState,
+        onWriteStarted,
+      }),
+    ).resolves.toBe(20106);
+
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  test("invalidates POST verification after operation loss", async () => {
+    let current = true;
+    const onWriteStarted = jest.fn();
+
+    create.mockImplementationOnce(async () => {
+      current = false;
+
+      return { data: { elementId: 20106 } };
+    });
+
+    await expect(
+      createBackendTextFromStoreV2({
+        menuId: 10003,
+        position: 1,
+        html: "<p>Hallo</p>",
+        getState,
+        isCurrent: () => current,
+        onWriteStarted,
+      }),
+    ).rejects.toThrow();
+
+    expect(onWriteStarted).toHaveBeenCalledTimes(1);
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(get).not.toHaveBeenCalled();
+  });
+
+  test("signals an uncertain POST without retrying", async () => {
+    const onWriteStarted = jest.fn();
+
+    create.mockRejectedValueOnce(
+      new Error("Network failure"),
+    );
+
+    await expect(
+      createBackendTextFromStoreV2({
+        menuId: 10003,
+        position: 1,
+        html: "<p>Hallo</p>",
+        getState,
+        onWriteStarted,
+      }),
+    ).rejects.toThrow("Network failure");
+
+    expect(onWriteStarted).toHaveBeenCalledTimes(1);
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(get).not.toHaveBeenCalled();
+  });
+
 });

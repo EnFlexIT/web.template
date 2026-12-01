@@ -2,12 +2,89 @@ import React, {
   createContext,
   useCallback,
   useContext,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
 } from "react";
 
 import { useAppSelector } from "@/template/state/store/useAppSelector";
+
+import {
+  BackendContentOperationCoordinatorV2,
+  type BackendContentOperationKind,
+  type BackendContentOperationToken,
+  type BackendContentOperationOutcome,
+} from "../adapters/backendContentOperationCoordinatorV2";
+
+import {
+  inspectBackendContentRecoveryV2,
+  type BackendContentRecoverySnapshotV2,
+  type RecoveryInventoryEntryV2,
+} from "../adapters/inspectBackendContentRecoveryV2";
+
+export interface BackendRecoveryAccessV2 {
+  readonly load: (
+    menuId: number,
+  ) => Promise<readonly RecoveryInventoryEntryV2[]>;
+
+  readonly isAuthorized: () => boolean;
+}
+
+type OperationPhase = "idle" | "running" | "uncertain";
+
+type OperationContext = {
+  phase: OperationPhase;
+  available: boolean;
+  beginOperation: (
+    kind: BackendContentOperationKind,
+    menuIds: readonly number[],
+  ) => BackendContentOperationToken | null;
+  isOperationOwner: (
+    token: BackendContentOperationToken,
+  ) => boolean;
+  markWriteStarted: (
+    token: BackendContentOperationToken,
+  ) => boolean;
+  finishOperation: (
+    token: BackendContentOperationToken,
+    outcome: BackendContentOperationOutcome,
+  ) => boolean;
+  isOperationBlocked: () => boolean;
+
+  canInspectRecovery: () => boolean;
+
+  isRecoveryRunning: () => boolean;
+
+  inspectRecovery: (
+    access: BackendRecoveryAccessV2,
+  ) => Promise<BackendContentRecoverySnapshotV2>;
+};
+
+const emptyOperationContext: OperationContext = {
+  phase: "idle",
+  available: false,
+  beginOperation: () => null,
+  isOperationOwner: () => false,
+  markWriteStarted: () => false,
+  finishOperation: () => false,
+  isOperationBlocked: () => true,
+
+  canInspectRecovery: () => false,
+
+  isRecoveryRunning: () => false,
+
+  inspectRecovery: async () => {
+    throw new Error("Recovery provider unavailable");
+  },
+};
+
+const BackendOperationContext =
+  createContext<OperationContext>(emptyOperationContext);
+
+export function useBackendContentOperationV2(): OperationContext {
+  return useContext(BackendOperationContext);
+}
 
 type LiveData = {
   scope: string;
@@ -97,6 +174,179 @@ export function BackendContentLivePreviewProvider({
     original: BackendOrderSnapshotEntry[];
   } | null>(null);
   const [refreshVersion, setRefreshVersion] = useState(0);
+
+  const [coordinator] = useState(
+    () => new BackendContentOperationCoordinatorV2(),
+  );
+
+  const [operationPhase, setOperationPhase] =
+    useState<OperationPhase>("idle");
+
+  const recoveryInFlight = useRef(false);
+
+  const recoveryMounted = useRef(false);
+
+  const recoverySession = useRef({
+    scope,
+    writableScope,
+    revision: 0,
+  });
+
+  useLayoutEffect(() => {
+    recoveryMounted.current = true;
+
+    return () => {
+      recoveryMounted.current = false;
+      recoverySession.current.revision += 1;
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    recoverySession.current = {
+      scope,
+      writableScope,
+      revision: recoverySession.current.revision + 1,
+    };
+  }, [scope, writableScope]);
+
+  const canInspectRecovery = useCallback(() => {
+    const status = coordinator.getStatus();
+
+    return (
+      recoveryMounted.current &&
+      writableScope &&
+      currentScope.current === scope &&
+      recoverySession.current.scope === scope &&
+      recoverySession.current.writableScope &&
+      status?.phase === "uncertain" &&
+      status.scope === scope &&
+      !recoveryInFlight.current
+    );
+  }, [coordinator, scope, writableScope]);
+
+  const isRecoveryRunning = useCallback(
+    () => recoveryInFlight.current,
+    [],
+  );
+
+  const inspectRecovery = useCallback<
+    OperationContext["inspectRecovery"]
+  >(async access => {
+    if (
+      !canInspectRecovery() ||
+      typeof access?.load !== "function" ||
+      typeof access?.isAuthorized !== "function"
+    ) {
+      throw new Error("Recovery operation is not eligible");
+    }
+
+    const status = coordinator.getStatus();
+
+    if (status === null) {
+      throw new Error("Recovery operation is unavailable");
+    }
+
+    const load = access.load;
+    const isAuthorized = access.isAuthorized;
+
+    const revision = recoverySession.current.revision;
+
+    recoveryInFlight.current = true;
+
+    const isCurrent = () => {
+      const current = coordinator.getStatus();
+
+      return (
+        recoveryMounted.current &&
+        recoverySession.current.revision === revision &&
+        recoverySession.current.scope === scope &&
+        recoverySession.current.writableScope &&
+        currentScope.current === scope &&
+        current?.phase === "uncertain" &&
+        current.scope === status.scope &&
+        current.kind === status.kind &&
+        current.menuIds.length === status.menuIds.length &&
+        current.menuIds.every(
+          (id, index) => id === status.menuIds[index],
+        ) &&
+        isAuthorized()
+      );
+    };
+
+    try {
+      return await inspectBackendContentRecoveryV2({
+        status,
+        currentScope: scope,
+        load,
+        isCurrent,
+      });
+    } finally {
+      recoveryInFlight.current = false;
+    }
+  }, [coordinator, scope, canInspectRecovery]);
+
+  const beginOperation = useCallback<
+    OperationContext["beginOperation"]
+  >((kind, menuIds) => {
+    if (
+      !writableScope ||
+      currentScope.current !== scope
+    ) {
+      return null;
+    }
+
+    const token = coordinator.begin({
+      scope,
+      kind,
+      menuIds,
+    });
+
+    if (token !== null) {
+      setOperationPhase("running");
+    }
+
+    return token;
+  }, [coordinator, scope, writableScope]);
+
+  const isOperationOwner = useCallback<
+    OperationContext["isOperationOwner"]
+  >(token => (
+    writableScope &&
+    currentScope.current === scope &&
+    coordinator.isOwner(token, scope)
+  ), [coordinator, scope, writableScope]);
+
+  const markWriteStarted = useCallback<
+    OperationContext["markWriteStarted"]
+  >(token => (
+    writableScope &&
+    currentScope.current === scope &&
+    coordinator.markWriteStarted(token, scope)
+  ), [coordinator, scope, writableScope]);
+
+  const finishOperation = useCallback<
+    OperationContext["finishOperation"]
+  >((token, outcome) => {
+    // A pending operation may settle after a session change.
+    // Its original token must still be able to finalize it.
+    const finished = coordinator.finish(token, outcome);
+
+    if (finished) {
+      setOperationPhase(
+        coordinator.getStatus()?.phase ?? "idle",
+      );
+    }
+
+    return finished;
+  }, [coordinator]);
+
+  const isOperationBlocked = useCallback(
+    () =>
+      !writableScope ||
+      currentScope.current !== scope ||
+      coordinator.isBlocked(),
+    [coordinator, scope, writableScope],
+  );
 
   const [selection, setSelection] = useState<{
     scope: string;
@@ -412,7 +662,20 @@ export function BackendContentLivePreviewProvider({
       requestDesktopSelection,
       setDesktopEditorStatus,
     }}>
-      {children}
+      <BackendOperationContext.Provider value={{
+        phase: operationPhase,
+        available: writableScope,
+        beginOperation,
+        isOperationOwner,
+        markWriteStarted,
+        finishOperation,
+        isOperationBlocked,
+        canInspectRecovery,
+        isRecoveryRunning,
+        inspectRecovery,
+      }}>
+        {children}
+      </BackendOperationContext.Provider>
     </BackendLiveContext.Provider>
   );
 }

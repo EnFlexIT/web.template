@@ -21,7 +21,7 @@ beforeAll(async () => {
 });
 
 import React from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { useStore } from "react-redux";
 
 import { useAppSelector } from
@@ -101,10 +101,17 @@ jest.mock(
       ActionButton: (props: {
         label: string;
         onPress: () => void;
+        disabled?: boolean;
       }) =>
         React.createElement(
           Pressable,
-          { onPress: props.onPress },
+          {
+            onPress: props.onPress,
+            disabled: props.disabled,
+            accessibilityState: {
+              disabled: !!props.disabled,
+            },
+          },
           React.createElement(Text, null, props.label),
         ),
     };
@@ -131,6 +138,36 @@ jest.mock(
   },
 );
 
+import {
+  BackendContentLivePreviewProvider,
+  useBackendContentOperationV2,
+} from "../src/template/editor/context/BackendContentLivePreviewContext";
+
+jest.mock(
+  "../src/template/state/authorization/selectUiPreviewMode",
+  () => ({
+    selectCanEditInUiPreview: () => true,
+  }),
+);
+
+let sharedOperation:
+  ReturnType<typeof useBackendContentOperationV2>;
+
+function OperationObserver() {
+  sharedOperation = useBackendContentOperationV2();
+
+  return null;
+}
+
+function renderEditor(element: React.ReactElement) {
+  return render(
+    <BackendContentLivePreviewProvider>
+      <OperationObserver />
+      {element}
+    </BackendContentLivePreviewProvider>,
+  );
+}
+
 const mockStore = useStore as unknown as jest.Mock;
 const mockSelector = useAppSelector as unknown as jest.Mock;
 const mockContext = selectBackendContentWriteContext as jest.Mock;
@@ -156,13 +193,31 @@ describe("BackendTextBlockEditorV2 UI", () => {
   beforeEach(() => {
     jest.resetAllMocks();
 
+    const state = {
+      api: {
+        ip: "https://test.invalid",
+        authGeneration: 1,
+        isLoggedIn: true,
+        isLoggingOut: false,
+        isSwitchingServer: false,
+      },
+      backendRoles: {
+        status: "ready",
+        roles: ["EDITOR"],
+      },
+    };
+
     mockStore.mockReturnValue({
-      getState: () => ({ api: {} }),
+      getState: () => state,
     });
 
-    mockSelector.mockReturnValue(true);
+    mockSelector.mockImplementation(
+      selector => selector(state),
+    );
 
     mockContext.mockReturnValue({
+      client: {},
+      authGeneration: 1,
       isLoggedIn: true,
       canEdit: true,
       isSwitchingServer: false,
@@ -170,13 +225,15 @@ describe("BackendTextBlockEditorV2 UI", () => {
       server: "https://test.invalid",
     });
 
-    mockSave.mockResolvedValue(undefined);
+    mockSave.mockImplementation(async params => {
+      params.onWriteStarted?.();
+    });
   });
 
   it("does not display editing controls without permission", () => {
     mockSelector.mockReturnValue(false);
 
-    render(<BackendTextBlockEditorV2 block={block} />);
+    renderEditor(<BackendTextBlockEditorV2 menuId={10} block={block} />);
 
     expect(
       screen.queryByText("Backend-Text bearbeiten"),
@@ -186,7 +243,7 @@ describe("BackendTextBlockEditorV2 UI", () => {
   });
 
   it("edits text and invokes the guarded save", async () => {
-    render(<BackendTextBlockEditorV2 block={block} />);
+    renderEditor(<BackendTextBlockEditorV2 menuId={10} block={block} />);
 
     fireEvent.press(
       screen.getByText("Backend-Text bearbeiten"),
@@ -226,7 +283,7 @@ describe("BackendTextBlockEditorV2 UI", () => {
       ),
     );
 
-    render(<BackendTextBlockEditorV2 block={block} />);
+    renderEditor(<BackendTextBlockEditorV2 menuId={10} block={block} />);
 
     fireEvent.press(
       screen.getByText("Backend-Text bearbeiten"),
@@ -241,7 +298,7 @@ describe("BackendTextBlockEditorV2 UI", () => {
     await waitFor(() => {
       expect(
         screen.getByText(
-          /Backend-Speicherung fehlgeschlagen/,
+          deContentEditor.contentTransfer.sharedAborted,
         ),
       ).toBeTruthy();
     });
@@ -258,8 +315,9 @@ describe("BackendTextBlockEditorV2 UI", () => {
       new Error("Reload failed"),
     );
 
-    render(
+    renderEditor(
       <BackendTextBlockEditorV2
+        menuId={10}
         block={block}
         onSaved={onSaved}
       />,
@@ -289,7 +347,7 @@ describe("BackendTextBlockEditorV2 UI", () => {
   });
 
   it("discards edits without saving", () => {
-    render(<BackendTextBlockEditorV2 block={block} />);
+    renderEditor(<BackendTextBlockEditorV2 menuId={10} block={block} />);
 
     fireEvent.press(
       screen.getByText("Backend-Text bearbeiten"),
@@ -306,5 +364,91 @@ describe("BackendTextBlockEditorV2 UI", () => {
     expect(
       screen.getByText("Backend-Text bearbeiten"),
     ).toBeTruthy();
+  });
+
+
+  it("blocks saving while another content operation is active", async () => {
+    renderEditor(
+      <BackendTextBlockEditorV2 menuId={10} block={block} />,
+    );
+
+    fireEvent.press(
+      screen.getByText("Backend-Text bearbeiten"),
+    );
+
+    act(() => {
+      expect(
+        sharedOperation.beginOperation("remove", [20]),
+      ).not.toBeNull();
+    });
+
+    fireEvent.press(
+      screen.getByText("Im Backend speichern"),
+    );
+
+    expect(mockSave).not.toHaveBeenCalled();
+    expect(sharedOperation.phase).toBe("running");
+  });
+
+  it("keeps the shared lock after an uncertain PUT", async () => {
+    mockSave.mockImplementationOnce(async params => {
+      params.onWriteStarted?.();
+
+      throw new Error("Network failure");
+    });
+
+    renderEditor(
+      <BackendTextBlockEditorV2 menuId={10} block={block} />,
+    );
+
+    fireEvent.press(
+      screen.getByText("Backend-Text bearbeiten"),
+    );
+
+    fireEvent.press(
+      screen.getByText("Im Backend speichern"),
+    );
+
+    await waitFor(() => {
+      expect(sharedOperation.phase).toBe("uncertain");
+    });
+
+    expect(sharedOperation.isOperationBlocked()).toBe(true);
+    expect(mockSave).toHaveBeenCalledTimes(1);
+
+    fireEvent.press(
+      screen.getByText("Im Backend speichern"),
+    );
+
+    expect(mockSave).toHaveBeenCalledTimes(1);
+  });
+
+  it("releases the shared lock after verified saving", async () => {
+    renderEditor(
+      <BackendTextBlockEditorV2 menuId={10} block={block} />,
+    );
+
+    fireEvent.press(
+      screen.getByText("Backend-Text bearbeiten"),
+    );
+
+    fireEvent.press(
+      screen.getByText("Im Backend speichern"),
+    );
+
+    await waitFor(() => {
+      expect(mockSave).toHaveBeenCalledTimes(1);
+      expect(sharedOperation.phase).toBe("idle");
+    });
+
+    expect(sharedOperation.isOperationBlocked()).toBe(false);
+
+    expect(mockSave).toHaveBeenCalledWith(
+      expect.objectContaining({
+        verifyAfterWrite: true,
+        isCurrent: expect.any(Function),
+        onWriteStarted: expect.any(Function),
+      }),
+    );
   });
 });

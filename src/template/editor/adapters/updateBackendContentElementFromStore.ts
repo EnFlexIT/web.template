@@ -23,6 +23,8 @@ export interface UpdateBackendContentFromStoreParams {
   elementId: number;
   request: UpdateContentElementRequest;
   getState: () => TemplateRootState;
+  isCurrent?: () => boolean;
+  onWriteStarted?: () => void;
 }
 
 export function selectBackendContentWriteContext(
@@ -47,10 +49,14 @@ export async function updateBackendContentElementFromStore({
   elementId,
   request,
   getState,
+  isCurrent,
+  onWriteStarted,
 }: UpdateBackendContentFromStoreParams): Promise<void> {
   return updateBackendContentElement({
     elementId,
     request,
     getContext: () => selectBackendContentWriteContext(getState()),
+    ...(isCurrent ? { isCurrent } : {}),
+    ...(onWriteStarted ? { onWriteStarted } : {}),
   });
 }

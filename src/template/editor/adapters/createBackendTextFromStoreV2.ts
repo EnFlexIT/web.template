@@ -24,6 +24,8 @@ export interface CreateBackendTextParamsV2 {
   position: number;
   html: string;
   getState: () => TemplateRootState;
+  isCurrent?: () => boolean;
+  onWriteStarted?: () => void;
 }
 
 export async function createBackendTextFromStoreV2({
@@ -31,6 +33,8 @@ export async function createBackendTextFromStoreV2({
   position,
   html,
   getState,
+  isCurrent = () => true,
+  onWriteStarted,
 }: CreateBackendTextParamsV2): Promise<number> {
 
   const draft = prepareBackendTextCreationV2({
@@ -52,6 +56,7 @@ export async function createBackendTextFromStoreV2({
     const current = selectBackendContentWriteContext(getState());
 
     return (
+      isCurrent() &&
       current.isLoggedIn &&
       current.canEdit &&
       !current.isSwitchingServer &&
@@ -89,6 +94,12 @@ export async function createBackendTextFromStoreV2({
 
   // Ein POST kann auch bei Verbindungsfehler bereits gespeichert sein.
   // Deshalb darf bei unklarem Ergebnis nicht automatisch wiederholt werden.
+  onWriteStarted?.();
+
+  if (!isCurrentAndWritable()) {
+    throw new Error("Backend content operation is stale.");
+  }
+
   const response = await client.createContentElement(request);
 
   if (!isCurrentAndWritable()) {

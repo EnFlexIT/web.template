@@ -23,6 +23,8 @@ export interface UpdateBackendContentElementParams {
   elementId: number;
   request: UpdateContentElementRequest;
   getContext: () => BackendContentWriteContext;
+  isCurrent?: () => boolean;
+  onWriteStarted?: () => void;
 }
 
 function isWritable(context: BackendContentWriteContext): boolean {
@@ -51,6 +53,8 @@ export async function updateBackendContentElement({
   elementId,
   request,
   getContext,
+  isCurrent = () => true,
+  onWriteStarted,
 }: UpdateBackendContentElementParams): Promise<void> {
   if (!Number.isSafeInteger(elementId) || elementId <= 0) {
     throw new Error("Invalid content element ID");
@@ -60,18 +64,34 @@ export async function updateBackendContentElement({
     throw new Error("Content update requires content");
   }
 
-  const before = getContext();
+  const before = { ...getContext() };
 
-  if (!isWritable(before)) {
+  if (!isCurrent() || !isWritable(before)) {
     throw new Error("Backend content editing is not authorized");
   }
 
-  // No await between the session check and request initiation.
+  if (
+    !isCurrent() ||
+    !isSameSession(before, getContext())
+  ) {
+    throw new Error("Backend content operation is stale");
+  }
+
+  onWriteStarted?.();
+
+  // No await between the final check and request initiation.
+  if (
+    !isCurrent() ||
+    !isSameSession(before, getContext())
+  ) {
+    throw new Error("Backend content operation is stale");
+  }
+
   await before.client.updateContentElement(elementId, request);
 
   const after = getContext();
 
-  if (!isSameSession(before, after)) {
+  if (!isCurrent() || !isSameSession(before, after)) {
     throw new Error("Backend content update returned for a stale session");
   }
 }

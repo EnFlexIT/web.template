@@ -157,3 +157,67 @@ describe("saveBackendTextContentFromStore", () => {
     expect(completed).toBe(true);
   });
 });
+
+describe("Coordinated text request", () => {
+  beforeEach(() => {
+    jest.resetAllMocks();
+    mockedWriter.mockResolvedValue(undefined);
+  });
+
+  it("forwards operation lifecycle callbacks", async () => {
+    const isCurrent = () => true;
+    const onWriteStarted = jest.fn();
+
+    await saveBackendTextContentFromStore({
+      elementId: 42,
+      original,
+      html: "<p>Neu</p>",
+      getState,
+      isCurrent,
+      onWriteStarted,
+    });
+
+    expect(mockedWriter).toHaveBeenCalledWith(
+      expect.objectContaining({
+        isCurrent,
+        onWriteStarted,
+      }),
+    );
+  });
+
+  it("blocks an invalid operation before the writer", async () => {
+    const onWriteStarted = jest.fn();
+
+    await expect(
+      saveBackendTextContentFromStore({
+        elementId: 42,
+        original,
+        html: "<p>Neu</p>",
+        getState,
+        isCurrent: () => false,
+        onWriteStarted,
+      }),
+    ).rejects.toThrow("stale");
+
+    expect(mockedWriter).not.toHaveBeenCalled();
+    expect(onWriteStarted).not.toHaveBeenCalled();
+  });
+
+  it("does not signal a write for an invalid request", async () => {
+    const onWriteStarted = jest.fn();
+
+    await expect(
+      saveBackendTextContentFromStore({
+        elementId: 99,
+        original,
+        html: "<p>Neu</p>",
+        getState,
+        isCurrent: () => true,
+        onWriteStarted,
+      }),
+    ).rejects.toThrow("ID mismatch");
+
+    expect(mockedWriter).not.toHaveBeenCalled();
+    expect(onWriteStarted).not.toHaveBeenCalled();
+  });
+});

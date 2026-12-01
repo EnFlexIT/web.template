@@ -19,6 +19,8 @@ export interface SaveBackendTextContentParams {
   original: SiteContentText;
   html: string;
   getState: () => TemplateRootState;
+  isCurrent?: () => boolean;
+  onWriteStarted?: () => void;
 }
 
 /**
@@ -33,7 +35,13 @@ export async function saveBackendTextContentFromStore({
   original,
   html,
   getState,
+  isCurrent,
+  onWriteStarted,
 }: SaveBackendTextContentParams): Promise<void> {
+  if (isCurrent && !isCurrent()) {
+    throw new Error("Backend content operation is stale");
+  }
+
   const update = buildBackendContentUpdateRequest(
     elementId,
     original,
@@ -44,5 +52,7 @@ export async function saveBackendTextContentFromStore({
     elementId: update.elementId,
     request: update.request,
     getState,
+    ...(isCurrent ? { isCurrent } : {}),
+    ...(onWriteStarted ? { onWriteStarted } : {}),
   });
 }

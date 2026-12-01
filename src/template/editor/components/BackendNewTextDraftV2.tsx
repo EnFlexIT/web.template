@@ -10,6 +10,14 @@ import { sanitizeContentHtml } from "../utils/sanitizeContentHtml";
 import { useBackendLiveContent } from "../context/BackendContentLivePreviewContext";
 import { ContentTextBlockEditor } from "./ContentTextBlockEditor";
 
+import {
+  useCoordinatedTextOperationV2,
+} from "../context/useCoordinatedTextOperationV2";
+
+import {
+  loadBackendMenuContentFromStore,
+} from "../adapters/loadBackendMenuContentFromStore";
+
 type Props = {
   menuId: number;
   position: number;
@@ -29,6 +37,9 @@ export function BackendNewTextDraftV2({
   onSaved,
 }: Props) {
   const { t } = useTranslation(["Editor"]);
+
+  const operation =
+    useCoordinatedTextOperationV2(menuId, getState);
   const [messageId, setMessageId] = useState<number | null>(null);
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -61,11 +72,16 @@ export function BackendNewTextDraftV2({
   const save = async () => {
     if (busyRef.current || saveLocked || !open) return;
 
+    const active = operation.start("create");
+
+    if (!active) return;
+
     busyRef.current = true;
     setSaving(true);
     setMessage("");
 
     let createdId: number | null = null;
+    let verified = false;
 
     try {
       createdId = await createBackendTextFromStoreV2({
@@ -73,32 +89,72 @@ export function BackendNewTextDraftV2({
         position,
         html,
         getState,
+        isCurrent: active.isCurrent,
+        onWriteStarted: active.onWriteStarted,
       });
 
-      await onSaved();
+      if (!active.isCurrent()) return;
 
-      if (!mountedRef.current) return;
+      // Verify that the newly created content is assigned
+      // to the intended menu at the expected position.
+      const saved = await loadBackendMenuContentFromStore({
+        menuId,
+        getState,
+      });
+
+      if (!active.isCurrent()) return;
+
+      const matches = saved.filter(
+        entry => entry.backendContentId === createdId,
+      );
+
+      if (
+        matches.length !== 1 ||
+        matches[0].position !== position
+      ) {
+        throw new Error(
+          "Created content assignment could not be verified",
+        );
+      }
+
+      verified = true;
 
       setLiveNewHtml(menuId, null);
       setOpen(false);
       setHtml("<p></p>");
       setMessageId(createdId);
       setMessage("backendContent.textCreated");
+
+      try {
+        await onSaved();
+      } catch {
+        if (active.isCurrent()) {
+          setMessage(
+            "backendContent.textCreatedReloadFailed",
+          );
+        }
+      }
     } catch {
-      if (!mountedRef.current) return;
+      if (active.isCurrent()) {
+        const attempted = active.hasStartedWriting();
 
-      // Keine automatische Wiederholung bei unklarem POST-Ergebnis.
-      setSaveLocked(true);
+        setSaveLocked(attempted);
+        setMessageId(createdId);
 
-      setMessageId(createdId);
-      setMessage(
-        createdId !== null
-          ? "backendContent.textCreatedReloadFailed"
-          : "backendContent.createUncertain",
-      );
+        setMessage(
+          attempted
+            ? "backendContent.createUncertain"
+            : "contentTransfer.sharedAborted",
+        );
+      }
     } finally {
+      active.finish(verified);
+
       busyRef.current = false;
-      if (mountedRef.current) setSaving(false);
+
+      if (operation.isMounted()) {
+        setSaving(false);
+      }
     }
   };
 
@@ -132,6 +188,7 @@ export function BackendNewTextDraftV2({
           {!saveLocked && (
             <ActionButton
               label={saving ? t("backendContent.savingOnline") : t("backendContent.saveOnline")}
+              disabled={saving || operation.blocked}
               onPress={() => void save()}
             />
           )}
@@ -144,6 +201,18 @@ export function BackendNewTextDraftV2({
           )}
         </View>
       )}
+      {operation.phase === "uncertain" && (
+        <ThemedText accessibilityRole="alert">
+          {t("contentTransfer.sharedUncertain")}
+        </ThemedText>
+      )}
+
+      {operation.phase === "running" && !saving && (
+        <ThemedText>
+          {t("contentTransfer.sharedBusy")}
+        </ThemedText>
+      )}
+
       {!!message && <ThemedText>{t(message, { id: messageId })}</ThemedText>}
     </View>
   );

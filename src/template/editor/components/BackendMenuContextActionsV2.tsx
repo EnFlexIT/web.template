@@ -1,4 +1,8 @@
-import React, { useState } from "react";
+import React, {
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   buildBackendMenuPolicyV2,
   canCreateBackendSubmenuV2,
@@ -61,6 +65,14 @@ import {
 import {
   renameBackendMenuV2,
 } from "../adapters/renameBackendMenuV2";
+
+import {
+  loadBackendMenusForEditorV2,
+} from "../adapters/loadBackendMenusForEditorV2";
+
+import {
+  validateBackendMenuSiblingPositionsV2,
+} from "../adapters/backendMenuPositionValidatorV2";
 import {
   reorderBackendMenuV2,
 } from "../adapters/reorderBackendMenuV2";
@@ -98,7 +110,58 @@ export interface BackendMenuContextActionsV2Props {
   canAddSubmenu?: boolean;
 }
 
-export function BackendMenuContextActionsV2({
+export function BackendMenuContextActionsV2(
+  props: BackendMenuContextActionsV2Props,
+) {
+  const sessionKey = useAppSelector(state => {
+    const context = selectBackendContentWriteContext(state);
+
+    return JSON.stringify([
+      props.menuId,
+      props.canAddSubmenu === true,
+      context.server,
+      context.authGeneration,
+      context.isLoggedIn,
+      context.canEdit,
+      context.isLoggingOut,
+      context.isSwitchingServer,
+      state.backendRoles.status,
+      selectCanEditInUiPreview(state),
+      state.language.language,
+    ]);
+  });
+
+  const client = useAppSelector(
+    state => state.api?.dynamic_content_api_v2?.defaultApi,
+  );
+
+  // A replaced client must invalidate the dialog scope too.
+  const clientScope = useRef({
+    client,
+    version: 0,
+  });
+
+  if (clientScope.current.client !== client) {
+    clientScope.current = {
+      client,
+      version: clientScope.current.version + 1,
+    };
+  }
+
+  const scopeKey = JSON.stringify([
+    sessionKey,
+    clientScope.current.version,
+  ]);
+
+  return (
+    <BackendMenuContextActionsScopedV2
+      key={scopeKey}
+      {...props}
+    />
+  );
+}
+
+function BackendMenuContextActionsScopedV2({
   menuId,
   canAddSubmenu = false,
 }: BackendMenuContextActionsV2Props) {
@@ -175,6 +238,18 @@ export function BackendMenuContextActionsV2({
   const [createParentError, setCreateParentError] = useState("");
 
   const createRequestVersion = useMenuReorderRef(0);
+  const mountedRef = useRef(false);
+  const moveRequestVersion = useRef(0);
+
+  useLayoutEffect(() => {
+    mountedRef.current = true;
+
+    return () => {
+      mountedRef.current = false;
+      createRequestVersion.current += 1;
+      moveRequestVersion.current += 1;
+    };
+  }, []);
   const [createParentCaption, setCreateParentCaption] = useState("");
 
   const [renameOpen, setRenameOpen] = useState(false);
@@ -207,9 +282,12 @@ export function BackendMenuContextActionsV2({
   }
 
   async function openCreateDialog() {
+    if (!mountedRef.current) return;
+
     const requestVersion = ++createRequestVersion.current;
 
     const isCurrentRequest = () =>
+      mountedRef.current &&
       createRequestVersion.current === requestVersion;
 
     setCreateOpen(true);
@@ -235,8 +313,9 @@ export function BackendMenuContextActionsV2({
         throw new Error("create.permissionDenied");
       }
 
-      const response =
-        await before.client.getMenus(language);
+      const items = await loadBackendMenusForEditorV2({
+        getState,
+      });
 
       if (!isCurrentRequest()) return;
 
@@ -258,11 +337,8 @@ export function BackendMenuContextActionsV2({
         throw new Error("create.sessionChanged");
       }
 
-      const items = response.data?.menuList;
-
-      if (!Array.isArray(items)) {
-        throw new Error("create.inventoryUnavailable");
-      }
+      // The shared inventory loader has already validated
+      // the complete response and backend hierarchy.
 
       const matches = items.filter(
         item => item.menuId === menuId,
@@ -276,28 +352,19 @@ export function BackendMenuContextActionsV2({
         throw new Error("create.parentNotFound");
       }
 
-      const children = items.filter(
-        item => item.parentId === menuId,
-      );
-
       const policy = buildBackendMenuPolicyV2(items);
 
       if (!canCreateBackendSubmenuV2(policy, menuId)) {
         throw new Error("create.maxDepthReached");
       }
 
-      const positions = children
-        .map(item => item.position)
-        .sort((a, b) => a - b);
-
-      if (
-        positions.some(
-          (position, index) => position !== index + 1,
-        )
-      ) {
-        throw new Error(
-          "create.invalidPositions",
+      try {
+        validateBackendMenuSiblingPositionsV2(
+          items,
+          menuId,
         );
+      } catch {
+        throw new Error("create.invalidPositions");
       }
 
       setCreateParentCaption(
@@ -455,8 +522,15 @@ export function BackendMenuContextActionsV2({
     before: ReturnType<typeof getRenameContext>,
   ): boolean {
     const current = getRenameContext();
+    const state = getState();
 
     return (
+      mountedRef.current &&
+      state.backendRoles.status === "ready" &&
+      selectCanEditInUiPreview(state) &&
+      state.language.language === language &&
+      current.server.trim().length > 0 &&
+      Number.isSafeInteger(current.authGeneration) &&
       before.client === current.client &&
       before.server === current.server &&
       before.authGeneration === current.authGeneration &&
@@ -468,7 +542,13 @@ export function BackendMenuContextActionsV2({
   }
 
   async function openMoveDialog() {
-    if (moveActionLock.current) return;
+    if (!mountedRef.current || moveActionLock.current) return;
+
+    const requestVersion = ++moveRequestVersion.current;
+
+    const isCurrentRequest = () =>
+      mountedRef.current &&
+      moveRequestVersion.current === requestVersion;
 
     moveActionLock.current = true;
 
@@ -484,25 +564,23 @@ export function BackendMenuContextActionsV2({
       const before = { ...getRenameContext() };
 
       if (!isCurrentMoveSession(before)) {
-        throw new Error(t("menuErrors.permissionDenied"));
+        throw new Error("menuErrors.permissionDenied");
       }
 
-      const response = await before.client.getMenus(language);
+      const items = await loadBackendMenusForEditorV2({
+        getState,
+      });
+
+      if (!isCurrentRequest()) return;
 
       if (!isCurrentMoveSession(before)) {
-        throw new Error("Menu session changed. Please reopen the dialog.");
-      }
-
-      const items = response.data?.menuList;
-
-      if (!Array.isArray(items)) {
-        throw new Error(t("menuErrors.moveTargetsUnavailable"));
+        throw new Error("menuErrors.sessionChanged");
       }
 
       const source = items.find(item => item.menuId === menuId);
 
       if (!source) {
-        throw new Error("Backend menu not found.");
+        throw new Error("menuErrors.selectedMenuMissing");
       }
 
 
@@ -573,19 +651,34 @@ export function BackendMenuContextActionsV2({
 
       setMovePosition(source.position);
     } catch (error) {
-      setMoveError(
-        error instanceof Error
+      if (!isCurrentRequest()) return;
+
+      const knownKeys = [
+        "menuErrors.permissionDenied",
+        "menuErrors.sessionChanged",
+        "menuErrors.selectedMenuMissing",
+      ];
+
+      const errorKey =
+        error instanceof Error &&
+        knownKeys.includes(error.message)
           ? error.message
-          : t("menuErrors.moveTargetsUnavailable"),
-      );
+          : "menuErrors.moveTargetsUnavailable";
+
+      setMoveError(errorKey);
     } finally {
-      setMoveLoading(false);
-      moveActionLock.current = false;
+      if (isCurrentRequest()) {
+        setMoveLoading(false);
+        moveActionLock.current = false;
+      }
     }
   }
 
   async function saveMove() {
-    if (!STRUCTURAL_MENU_WRITES_ENABLED) return;
+    if (
+      !STRUCTURAL_MENU_WRITES_ENABLED ||
+      !mountedRef.current
+    ) return;
 
     if (
       moveActionLock.current ||
@@ -612,7 +705,7 @@ export function BackendMenuContextActionsV2({
         !isCurrentMoveSession(moveSnapshot.context) ||
         moveSnapshot.language !== language
       ) {
-        throw new Error("Menu session changed. Please reopen the dialog.");
+        throw new Error("menuErrors.sessionChanged");
       }
 
       if (moveMode === "parent") {
@@ -622,7 +715,7 @@ export function BackendMenuContextActionsV2({
             target => target.menuId === moveTargetId,
           )
         ) {
-          throw new Error("Invalid target menu.");
+          throw new Error("menuErrors.movePolicyDenied");
         }
 
         await moveBackendMenuV2({
@@ -633,7 +726,17 @@ export function BackendMenuContextActionsV2({
             target => target.menuId,
           ),
           language,
-          getContext: getRenameContext,
+          getContext: () => {
+            const current = getRenameContext();
+
+            return {
+              ...current,
+              canEdit:
+                current.canEdit &&
+                isCurrentMoveSession(moveSnapshot.context) &&
+                moveSnapshot.language === language,
+            };
+          },
         });
       } else {
         await reorderBackendMenuV2({
@@ -644,12 +747,22 @@ export function BackendMenuContextActionsV2({
             item => item.menuId,
           ),
           language,
-          getContext: getRenameContext,
+          getContext: () => {
+            const current = getRenameContext();
+
+            return {
+              ...current,
+              canEdit:
+                current.canEdit &&
+                isCurrentMoveSession(moveSnapshot.context) &&
+                moveSnapshot.language === language,
+            };
+          },
         });
       }
 
       if (!isCurrentMoveSession(moveSnapshot.context)) {
-        throw new Error("Menu session changed after saving.");
+        throw new Error("menuErrors.sessionChanged");
       }
 
       setMoveSnapshot(null);
@@ -661,10 +774,16 @@ export function BackendMenuContextActionsV2({
       // Prevent retrying a potentially already committed update.
       setMoveSnapshot(null);
 
+      const knownKeys = [
+        "menuErrors.sessionChanged",
+        "menuErrors.movePolicyDenied",
+      ];
+
       let message =
-        error instanceof Error
+        error instanceof Error &&
+        knownKeys.includes(error.message)
           ? error.message
-          : t("menuErrors.moveFailed");
+          : "menuActions.moveSaveUnverified";
 
       // Reload only while the original session is still valid.
       if (
@@ -674,13 +793,13 @@ export function BackendMenuContextActionsV2({
         try {
           await dispatch(initializeMenu()).unwrap();
         } catch {
-          message += language.toLowerCase().startsWith("de")
-            ? " Menues konnten nicht neu geladen werden."
-            : " Unable to reload menus.";
+          message = "menuActions.moveSaveReloadFailed";
         }
       }
 
-      setMoveError(message);
+      if (mountedRef.current) {
+        setMoveError(message);
+      }
     } finally {
       setMoveBusy(false);
       moveActionLock.current = false;
@@ -719,7 +838,7 @@ export function BackendMenuContextActionsV2({
           )
     );
 
-  const moveIsGerman = language.toLowerCase().startsWith("de");
+
 
   async function saveRename() {
     if (renameBusy || renameLoading) return;
@@ -935,12 +1054,8 @@ export function BackendMenuContextActionsV2({
                 >
                   <Text style={{ textAlign: "center" }}>
                     {mode === "reorder"
-                      ? (moveIsGerman
-                          ? "Reihenfolge"
-                          : "Reorder")
-                      : (moveIsGerman
-                          ? "In Menue verschieben"
-                          : "Move to menu")}
+                      ? t("menuActions.reorderMode")
+                      : t("menuActions.moveToMenu")}
                   </Text>
                 </Pressable>
               ))}
@@ -949,11 +1064,7 @@ export function BackendMenuContextActionsV2({
 
           {moveMode === "reorder" && (
           <Text>
-            {t("menuActions.reorderDescription", {
-              defaultValue: moveIsGerman
-                ? "Reihenfolge im aktuellen Ordner bearbeiten"
-                : "Change the order within the current folder",
-            })}
+            {t("menuActions.reorderDescription")}
           </Text>
           )}
 
@@ -964,9 +1075,7 @@ export function BackendMenuContextActionsV2({
           {moveSnapshot && moveMode === "reorder" && (
             <>
               <Text>
-                {t("menuActions.position", {
-                  defaultValue: "Position",
-                })}
+                {t("menuActions.position")}
                 {": "}
                 {movePosition} / {moveSnapshot.siblings.length}
               </Text>
@@ -1017,19 +1126,16 @@ export function BackendMenuContextActionsV2({
                   }}
                 >
                   <Text style={{ textAlign: "center" }}>
-                    {t("menuActions.moveUp", {
-                      defaultValue: moveIsGerman
-                        ? "Nach oben"
-                        : "Move up",
-                    })}
+                    {t("menuActions.moveUp")}
                   </Text>
                 </Pressable>
 
                 <Pressable
-                  disabled={
-                    moveBusy ||
-                    movePosition >= moveSnapshot.siblings.length
-                  }
+                    testID="backend-menu-move-down"
+                    disabled={
+                      moveBusy ||
+                      movePosition >= moveSnapshot.siblings.length
+                    }
                   onPress={() => setMovePosition(
                     value => Math.min(
                       moveSnapshot.siblings.length,
@@ -1049,11 +1155,7 @@ export function BackendMenuContextActionsV2({
                   }}
                 >
                   <Text style={{ textAlign: "center" }}>
-                    {t("menuActions.moveDown", {
-                      defaultValue: moveIsGerman
-                        ? "Nach unten"
-                        : "Move down",
-                    })}
+                    {t("menuActions.moveDown")}
                   </Text>
                 </Pressable>
               </View>
@@ -1065,11 +1167,7 @@ export function BackendMenuContextActionsV2({
                 )}
               >
                 <Text>
-                  {t("menuActions.resetOrder", {
-                    defaultValue: moveIsGerman
-                      ? "Zuruecksetzen"
-                      : "Reset",
-                  })}
+                  {t("menuActions.resetOrder")}
                 </Text>
               </Pressable>
             </>
@@ -1113,9 +1211,7 @@ export function BackendMenuContextActionsV2({
 
               {moveTargetId !== null && (
                 <Text>
-                  {moveIsGerman
-                    ? "Das Menue wird am Ende des Zielordners eingefuegt."
-                    : "The menu will be appended to the target folder."}
+                {t("menuActions.appendToTarget")}
                 </Text>
               )}
             </View>
@@ -1129,7 +1225,7 @@ export function BackendMenuContextActionsV2({
 
           {moveError !== "" && (
             <Text style={{ color: "#b42318" }}>
-              {moveError}
+              {t(moveError, { defaultValue: moveError })}
             </Text>
           )}
 
@@ -1150,8 +1246,11 @@ export function BackendMenuContextActionsV2({
             </Pressable>
 
             <Pressable
-              disabled={moveDisabled}
-              onPress={() => void saveMove()}
+                testID="backend-menu-move-save"
+                accessibilityRole="button"
+                accessibilityState={{ disabled: moveDisabled }}
+                disabled={moveDisabled}
+                onPress={() => void saveMove()}
               style={{
                 paddingHorizontal: 16,
                 paddingVertical: 10,
@@ -1162,18 +1261,10 @@ export function BackendMenuContextActionsV2({
             >
               <Text style={{ color: "#ffffff" }}>
                 {moveBusy
-                  ? t("menuActions.savingOrder", {
-                      defaultValue: moveIsGerman
-                        ? "Speichern..."
-                        : "Saving...",
-                    })
+                  ? t("menuActions.savingOrder")
                   : moveMode === "parent"
                     ? t("menuActions.move")
-                    : t("menuActions.saveOrder", {
-                      defaultValue: moveIsGerman
-                        ? "Speichern"
-                        : "Save order",
-                    })}
+                    : t("menuActions.saveOrder")}
               </Text>
             </Pressable>
           </View>

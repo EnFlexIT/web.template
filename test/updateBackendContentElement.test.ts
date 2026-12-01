@@ -112,3 +112,122 @@ describe("updateBackendContentElement", () => {
     expect(updateContentElement).not.toHaveBeenCalled();
   });
 });
+
+describe("Coordinated PUT boundary", () => {
+  it("rejects an invalid operation before writing", async () => {
+    const { updateContentElement, context } = setup();
+    const onWriteStarted = jest.fn();
+
+    await expect(
+      updateBackendContentElement({
+        elementId: 42,
+        request,
+        getContext: () => context,
+        isCurrent: () => false,
+        onWriteStarted,
+      }),
+    ).rejects.toThrow();
+
+    expect(onWriteStarted).not.toHaveBeenCalled();
+    expect(updateContentElement).not.toHaveBeenCalled();
+  });
+
+  it("signals the write before invoking the PUT", async () => {
+    const { updateContentElement, context } = setup();
+    const events: string[] = [];
+
+    updateContentElement.mockImplementationOnce(async () => {
+      events.push("put");
+    });
+
+    await updateBackendContentElement({
+      elementId: 42,
+      request,
+      getContext: () => context,
+      isCurrent: () => true,
+      onWriteStarted: () => events.push("started"),
+    });
+
+    expect(events).toEqual(["started", "put"]);
+  });
+
+  it("does not write when validation fails", async () => {
+    const { updateContentElement, context } = setup();
+    const onWriteStarted = jest.fn();
+
+    await expect(
+      updateBackendContentElement({
+        elementId: -1,
+        request,
+        getContext: () => context,
+        onWriteStarted,
+      }),
+    ).rejects.toThrow();
+
+    expect(onWriteStarted).not.toHaveBeenCalled();
+    expect(updateContentElement).not.toHaveBeenCalled();
+  });
+
+  it("rejects a response after operation invalidation", async () => {
+    const { updateContentElement, context } = setup();
+
+    let current = true;
+    const onWriteStarted = jest.fn();
+
+    updateContentElement.mockImplementationOnce(async () => {
+      current = false;
+    });
+
+    await expect(
+      updateBackendContentElement({
+        elementId: 42,
+        request,
+        getContext: () => context,
+        isCurrent: () => current,
+        onWriteStarted,
+      }),
+    ).rejects.toThrow();
+
+    expect(onWriteStarted).toHaveBeenCalledTimes(1);
+    expect(updateContentElement).toHaveBeenCalledTimes(1);
+  });
+
+  it("detects an in-place authentication generation change", async () => {
+    const { updateContentElement, context } = setup();
+
+    updateContentElement.mockImplementationOnce(async () => {
+      context.authGeneration += 1;
+    });
+
+    await expect(
+      updateBackendContentElement({
+        elementId: 42,
+        request,
+        getContext: () => context,
+      }),
+    ).rejects.toThrow("stale session");
+
+    expect(updateContentElement).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not retry a rejected PUT", async () => {
+    const { updateContentElement, context } = setup();
+    const onWriteStarted = jest.fn();
+
+    updateContentElement.mockRejectedValueOnce(
+      new Error("Network failure"),
+    );
+
+    await expect(
+      updateBackendContentElement({
+        elementId: 42,
+        request,
+        getContext: () => context,
+        onWriteStarted,
+      }),
+    ).rejects.toThrow("Network failure");
+
+    expect(onWriteStarted).toHaveBeenCalledTimes(1);
+    expect(updateContentElement).toHaveBeenCalledTimes(1);
+  });
+});

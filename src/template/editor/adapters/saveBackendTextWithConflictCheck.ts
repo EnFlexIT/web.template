@@ -18,11 +18,18 @@ import {
   saveBackendTextContentFromStore,
 } from "./saveBackendTextContentFromStore";
 
+import {
+  buildBackendContentUpdateRequest,
+} from "./buildBackendContentUpdateRequest";
+
 export interface SaveBackendTextWithConflictCheckParams {
   elementId: number;
   original: SiteContentText;
   html: string;
   getState: () => TemplateRootState;
+  isCurrent?: () => boolean;
+  onWriteStarted?: () => void;
+  verifyAfterWrite?: boolean;
 }
 
 export async function saveBackendTextWithConflictCheck({
@@ -30,7 +37,14 @@ export async function saveBackendTextWithConflictCheck({
   original,
   html,
   getState,
+  isCurrent,
+  onWriteStarted,
+  verifyAfterWrite = false,
 }: SaveBackendTextWithConflictCheckParams): Promise<void> {
+  if (isCurrent && !isCurrent()) {
+    throw new Error("Backend content operation is stale");
+  }
+
   if (
     !isSiteContentTextV2(original) ||
     !original.editable ||
@@ -52,7 +66,9 @@ export async function saveBackendTextWithConflictCheck({
 
   const beforeState = getState();
 
-  const before = selectBackendContentWriteContext(beforeState);
+  const before = {
+    ...selectBackendContentWriteContext(beforeState),
+  };
 
   if (
     !before.isLoggedIn ||
@@ -81,6 +97,7 @@ export async function saveBackendTextWithConflictCheck({
   const after = selectBackendContentWriteContext(afterState);
 
   if (
+    (isCurrent && !isCurrent()) ||
     !after.isLoggedIn ||
     !after.canEdit ||
     after.isLoggingOut ||
@@ -107,10 +124,70 @@ export async function saveBackendTextWithConflictCheck({
     );
   }
 
+  const expected = verifyAfterWrite
+    ? buildBackendContentUpdateRequest(
+        elementId,
+        latest,
+        html,
+      ).request.content as SiteContentText
+    : null;
+
+  const canContinue = () => {
+    const state = getState();
+    const current =
+      selectBackendContentWriteContext(state);
+
+    return (
+      (!isCurrent || isCurrent()) &&
+      current.isLoggedIn &&
+      current.canEdit &&
+      !current.isLoggingOut &&
+      !current.isSwitchingServer &&
+      current.server === before.server &&
+      current.authGeneration === before.authGeneration &&
+      current.client === before.client &&
+      state.api.dynamic_content_api_v2.defaultApi === client
+    );
+  };
+
+  if (!canContinue()) {
+    throw new Error("Backend session changed before saving");
+  }
+
   await saveBackendTextContentFromStore({
     elementId,
     original: latest,
     html,
     getState,
+    ...(isCurrent ? { isCurrent: canContinue } : {}),
+    ...(onWriteStarted ? { onWriteStarted } : {}),
   });
+
+  if (!verifyAfterWrite) return;
+
+  if (!canContinue()) {
+    throw new Error("Backend session changed after saving");
+  }
+
+  const verification =
+    await client.getContentElement(elementId);
+
+  if (!canContinue()) {
+    throw new Error("Backend session changed during verification");
+  }
+
+  const saved: unknown = verification.data;
+
+  if (
+    !expected ||
+    !isSiteContentTextV2(saved) ||
+    saved.uniqueContentId !== expected.uniqueContentId ||
+    saved.editable !== expected.editable ||
+    saved.mimeType !== expected.mimeType ||
+    saved.updatePeriodInSeconds !==
+      expected.updatePeriodInSeconds ||
+    saved.text !== expected.text
+  ) {
+    throw new Error("Backend text update could not be verified");
+  }
 }

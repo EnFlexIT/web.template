@@ -35,7 +35,12 @@ import {
   ThemedText,
 } from "@/template/components/design-system/themed/ThemedText";
 
+import {
+  useCoordinatedTextOperationV2,
+} from "../context/useCoordinatedTextOperationV2";
+
 export interface BackendTextBlockEditorV2Props {
+  menuId: number;
   block: BackendEditorTextBlockV2;
   onSaved?: () => Promise<void> | void;
   onDraftChange?: (html: string | null) => void;
@@ -49,6 +54,7 @@ export interface BackendTextBlockEditorV2Props {
  * Not connected to navigation or local draft storage.
  */
 export function BackendTextBlockEditorV2({
+  menuId,
   block,
   onSaved,
   onDraftChange,
@@ -58,6 +64,14 @@ export function BackendTextBlockEditorV2({
 }: BackendTextBlockEditorV2Props) {
   const { t } = useTranslation(["Editor"]);
   const store = useStore();
+
+  const getState = () =>
+    store.getState() as TemplateRootState;
+
+  const operation =
+    useCoordinatedTextOperationV2(menuId, getState);
+
+  const saveBusyRef = useRef(false);
 
   const canWrite = useAppSelector(state => {
     const context = selectBackendContentWriteContext(state);
@@ -135,9 +149,22 @@ export function BackendTextBlockEditorV2({
   ]);
 
   const save = async () => {
-    if (!allowed || saving || !editing) {
+    if (
+      !allowed ||
+      saving ||
+      !editing ||
+      saveBusyRef.current
+    ) {
       return;
     }
+
+    const active = operation.start("update");
+
+    if (!active) return;
+
+    saveBusyRef.current = true;
+
+    let verified = false;
 
     setSaving(true);
     setMessage("");
@@ -147,8 +174,15 @@ export function BackendTextBlockEditorV2({
         elementId: block.backendContentId,
         original: block.original,
         html,
-        getState: () => store.getState() as TemplateRootState,
+        getState,
+        isCurrent: active.isCurrent,
+        onWriteStarted: active.onWriteStarted,
+        verifyAfterWrite: true,
       });
+
+      verified = true;
+
+      if (!active.isCurrent()) return;
 
       setEditing(false);
       onDraftChange?.(null);
@@ -156,23 +190,34 @@ export function BackendTextBlockEditorV2({
       if (onSaved) {
         try {
           await onSaved();
-          setMessage("backendContent.textSavedReloaded");
+
+          if (active.isCurrent()) {
+            setMessage("backendContent.textSavedReloaded");
+          }
         } catch {
-          setMessage(
-            "backendContent.textSavedReloadFailed",
-          );
+          if (active.isCurrent()) {
+            setMessage("backendContent.textSavedReloadFailed");
+          }
         }
       } else {
-        setMessage(
-          "backendContent.textSaved",
-        );
+        setMessage("backendContent.textSaved");
       }
     } catch {
-      setMessage(
-        "backendContent.textSaveUncertain",
-      );
+      if (active.isCurrent()) {
+        setMessage(
+          active.hasStartedWriting()
+            ? "backendContent.textSaveUncertain"
+            : "contentTransfer.sharedAborted",
+        );
+      }
     } finally {
-      setSaving(false);
+      active.finish(verified);
+
+      saveBusyRef.current = false;
+
+      if (operation.isMounted()) {
+        setSaving(false);
+      }
     }
   };
 
@@ -217,6 +262,7 @@ export function BackendTextBlockEditorV2({
           <View style={{ flexDirection: "row", gap: 12 }}>
             <ActionButton
               label={saving ? t("backendContent.saving") : t("backendContent.saveBackend")}
+              disabled={saving || operation.blocked}
               onPress={save}
             />
 
@@ -234,6 +280,18 @@ export function BackendTextBlockEditorV2({
             )}
           </View>
         </>
+      )}
+
+      {operation.phase === "uncertain" && (
+        <ThemedText accessibilityRole="alert">
+          {t("contentTransfer.sharedUncertain")}
+        </ThemedText>
+      )}
+
+      {operation.phase === "running" && !saving && (
+        <ThemedText>
+          {t("contentTransfer.sharedBusy")}
+        </ThemedText>
       )}
 
       {!!message && (
