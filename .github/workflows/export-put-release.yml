@@ -54,6 +54,33 @@ jobs:
         id: version-selector
         run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
 
+      - name: Validate release tag
+        env:
+          RELEASE_VERSION: ${{ steps.version-selector.outputs.version }}
+        run: |
+          set -euo pipefail
+
+          TAG="v${RELEASE_VERSION}"
+          EXPECTED_SHA="$(git rev-parse HEAD)"
+
+          if [ "$EXPECTED_SHA" != "$GITHUB_SHA" ]; then
+            echo "::error::Checkout does not match workflow commit."
+            exit 1
+          fi
+
+          if ! TAG_REFS="$(git ls-remote --tags origin "refs/tags/${TAG}" "refs/tags/${TAG}^{}")"; then
+            echo "::error::Could not verify existing release tags."
+            exit 1
+          fi
+
+          if [ -n "$TAG_REFS" ]; then
+            echo "::error::Release tag ${TAG} already exists. Release stopped before upload."
+            exit 1
+          fi
+
+          echo "Release tag is available."
+          echo "Release commit: ${EXPECTED_SHA}"
+
       - name: Set time
         id: time-selector
         run: echo "time=$(date +%Y%m%d-%H%M)" >> "$GITHUB_OUTPUT"
@@ -89,3 +116,4 @@ jobs:
         with:
           files: ${{ secrets.PROJECT_NAME }}_${{ steps.version-selector.outputs.version }}_${{ steps.time-selector.outputs.time }}.zip
           tag_name: v${{ steps.version-selector.outputs.version }}
+          target_commitish: ${{ github.sha }}
