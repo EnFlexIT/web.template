@@ -33,6 +33,9 @@
     "close": "Schließen"
   },
   "backendContent": {
+    "displayEmptyTable": "Keine Daten vorhanden.",
+    "displayReference": "Referenzdaten sind noch nicht verfügbar.",
+    "displayInvalid": "Der Inhalt enthält ungültige Daten.",
       "addSection": "Inhalte hinzufügen",
       "manageSection": "Inhaltsverwaltung",
       "editTitle":  "Editor",

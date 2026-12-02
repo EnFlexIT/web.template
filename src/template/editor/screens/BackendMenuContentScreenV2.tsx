@@ -66,6 +66,7 @@ import {
 import {
   ContentTextBlockViewer,
 } from "../components/ContentTextBlockViewer";
+import { BackendDisplayContentV2 } from "../components/BackendDisplayContentV2";
 
 import {
   ThemedText,
@@ -1388,6 +1389,14 @@ export function BackendMenuContentScreenV2({
           }
 
           if (block.kind !== "text") {
+            if (!editorMode) {
+              return (
+                <View key={key} style={{ width: "100%", minWidth: 0 }}>
+                  <BackendDisplayContentV2 content={block.original} />
+                </View>
+              );
+            }
+
             return (
               <View key={key} style={{ gap: 8 }}>
                 <ThemedText>
@@ -1620,6 +1629,7 @@ export function BackendMenuContentScreenV2({
             </View>
           );
         })}
+
         {!editorMode && !loading && ready && liveNewHtml !== null && (
           <View style={{ gap: 10 }}>
             <ThemedText style={{ fontWeight: "600" }}>{t("backendContent.newDraftPreview")}</ThemedText>

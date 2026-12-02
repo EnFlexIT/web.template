@@ -1,3 +1,4 @@
+import { BackendDisplayContentV2 } from "@/template/editor/components/BackendDisplayContentV2";
 import React, { useEffect, useState } from "react"
 import { AbstractSiteContent as AbstractSiteContentType } from "@/api/implementation/Dynamic-Content-Api"
 import { isSiteContentText, isSiteContentImage, isSiteContentProperties } from "@/template/components/dynamic-content/model/isAbstractSiteContent"
@@ -54,6 +55,45 @@ export function AbstractSiteContent({ abstractSiteContent }: AbstractSiteContent
     }, [])
 
     const editor = canEdit ? <AbstractSiteContentEditor abstractSiteContent={content} setVisible={setEditorVisible} visible={editorVisible} setContent={setContent} /> : null
+
+    // Support both legacy and current API discriminator spellings.
+    const displayContent = abstractSiteContent as unknown as {
+        AbstractSiteContentType?: unknown;
+        abstractSiteContentType?: unknown;
+    };
+
+    const legacyType = displayContent.AbstractSiteContentType;
+    const currentType = displayContent.abstractSiteContentType;
+
+    const displayType =
+        typeof currentType === "string"
+            ? currentType
+            : legacyType;
+
+    if (
+        typeof legacyType === "string" &&
+        typeof currentType === "string" &&
+        legacyType !== currentType
+    ) {
+        return (
+            <BackendDisplayContentV2 content={null} />
+        );
+    }
+
+    if (
+        displayType === "SiteContentChart" ||
+        displayType === "SiteContentTableWithValues" ||
+        displayType === "SiteContentTableWithReference"
+    ) {
+        return (
+            <BackendDisplayContentV2
+                content={{
+                    ...abstractSiteContent,
+                    abstractSiteContentType: displayType,
+                }}
+            />
+        );
+    }
 
     if (isSiteContentText(content)) {
         return (

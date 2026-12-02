@@ -33,6 +33,9 @@
     "close": "Close"
   },
   "backendContent": {
+    "displayEmptyTable": "No data available.",
+    "displayReference": "Referenced data is not available yet.",
+    "displayInvalid": "The content contains invalid data.",
       "addSection": "Add content",
       "manageSection": "Manage content",
       "editTitle":  "Editor",
