@@ -5,11 +5,12 @@ import { useUnistyles } from "react-native-unistyles";
 import { VictoryPie, VictoryChart, VictoryBar, VictoryLine, VictoryScatter } from "enflex.it-graph";
 
 import { ThemedText } from "@/template/components/design-system/themed/ThemedText";
-import { Table } from "@/template/components/design-system/ui-elements/Table";
+
 import { createEnFlexChart } from "@/template/styles/charttheme";
 
 import {
   mapBackendDisplayContentV2,
+  formatBackendTableCellV2,
 } from "../adapters/mapBackendDisplayContentV2";
 
 interface BackendDisplayContentV2Props {
@@ -19,7 +20,7 @@ interface BackendDisplayContentV2Props {
 export function BackendDisplayContentV2({
   content,
 }: BackendDisplayContentV2Props) {
-  const { t } = useTranslation(["Editor"]);
+  const { t, i18n } = useTranslation(["Editor"]);
   const { theme } = useUnistyles();
   const [width, setWidth] = useState(0);
 
@@ -230,48 +231,135 @@ export function BackendDisplayContentV2({
   }
 
   if (model.kind === "table") {
-    const rows = [
-      model.headers.map((header, index) => (
-        <ThemedText
-          key={index}
-          style={{ fontWeight: "600" }}
-        >
-          {header}
-        </ThemedText>
-      )),
-      ...model.rows.map(row =>
-        row.map((cell, index) => (
-          <ThemedText key={index}>{cell}</ThemedText>
-        )),
-      ),
-    ];
+    const colors = theme.colors;
+    const border = colors.border ?? "#80808055";
+    const language = i18n.resolvedLanguage ?? i18n.language;
+    const minimumWidth = model.headers.length * 120;
+    const tableWidth = Math.max(width, minimumWidth);
+
+    const isNumeric = (index: number) =>
+      ["DOUBLE", "FLOAT", "INTEGER", "LONG"].includes(
+        model.dataTypes[index],
+      );
 
     return (
       <View
         testID="backend-display-table"
-        style={{ width: "100%", minWidth: 0 }}
+        style={{
+          width: "100%",
+          minWidth: 0,
+          borderWidth: 1,
+          borderColor: border,
+          borderRadius: 10,
+          overflow: "hidden",
+        }}
+        onLayout={event =>
+          setWidth(event.nativeEvent.layout.width)
+        }
       >
-        <ScrollView horizontal>
-          <View
-            style={{
-              minWidth: Math.max(
-                model.headers.length * 140,
-                280,
-              ),
-            }}
-          >
-            <Table data={rows} />
+        <ScrollView
+          horizontal
+          style={{ width: "100%" }}
+          showsHorizontalScrollIndicator={
+            minimumWidth > width
+          }
+        >
+          <View style={{ width: tableWidth }}>
+            <View
+              style={{
+                flexDirection: "row",
+                backgroundColor: "#80808018",
+                borderBottomWidth: 1,
+                borderBottomColor: border,
+              }}
+            >
+              {model.headers.map((header, index) => (
+                <View
+                  key={index}
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                    paddingHorizontal: 12,
+                    paddingVertical: 14,
+                    justifyContent: "center",
+                  }}
+                >
+                  <ThemedText
+                    style={{
+                      fontWeight: "600",
+                      textAlign: isNumeric(index)
+                        ? "right"
+                        : "left",
+                    }}
+                  >
+                    {header}
+                  </ThemedText>
+                </View>
+              ))}
+            </View>
+
+            {model.rows.map((row, rowIndex) => (
+              <View
+                key={rowIndex}
+                style={{
+                  flexDirection: "row",
+                  backgroundColor:
+                    rowIndex % 2 === 1
+                      ? "#8080800A"
+                      : "transparent",
+                  borderBottomWidth:
+                    rowIndex === model.rows.length - 1
+                      ? 0
+                      : 1,
+                  borderBottomColor: border,
+                }}
+              >
+                {row.map((cell, index) => {
+                  const value = formatBackendTableCellV2(
+                    cell,
+                    model.dataTypes[index],
+                    language,
+                  );
+
+                  return (
+                    <View
+                      key={index}
+                      style={{
+                        flex: 1,
+                        minWidth: 0,
+                        paddingHorizontal: 12,
+                        paddingVertical: 12,
+                        justifyContent: "center",
+                      }}
+                    >
+                      <ThemedText
+                        style={{
+                          textAlign: isNumeric(index)
+                            ? "right"
+                            : "left",
+                        }}
+                      >
+                        {value}
+                      </ThemedText>
+                    </View>
+                  );
+                })}
+              </View>
+            ))}
           </View>
         </ScrollView>
 
         {model.rows.length === 0 && (
-          <ThemedText>
-            {t("backendContent.displayEmptyTable")}
-          </ThemedText>
+          <View style={{ padding: 16 }}>
+            <ThemedText>
+              {t("backendContent.displayEmptyTable")}
+            </ThemedText>
+          </View>
         )}
       </View>
     );
   }
+
 
   if (model.kind === "reference") {
     return (

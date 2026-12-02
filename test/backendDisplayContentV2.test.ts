@@ -1,5 +1,6 @@
 import {
   mapBackendDisplayContentV2,
+  formatBackendTableCellV2,
 } from "../src/template/editor/adapters/mapBackendDisplayContentV2";
 
 function createPie(values: number[] = [78.4]) {
@@ -110,6 +111,7 @@ describe("Backend display content V2", () => {
     ).toEqual({
       kind: "table",
       headers: ["Monat", "Erzeugung", "Aktiv"],
+      dataTypes: ["STRING", "DOUBLE", "BOOLEAN"],
       rows: [["Januar", "1250.5", "true"]],
     });
   });
@@ -354,4 +356,28 @@ describe("ScatterPlot backend content", () => {
       ),
     ).toEqual({ kind: "invalid" });
   });
+});
+
+describe("Backend table formatting V2", () => {
+  it.each([
+    ["1250.5", "DOUBLE", "de", "1.250,5"],
+    ["1250.5", "DOUBLE", "en", "1,250.5"],
+    ["true", "BOOLEAN", "de", "Ja"],
+    ["false", "BOOLEAN", "de", "Nein"],
+    ["true", "BOOLEAN", "en", "Yes"],
+    ["false", "BOOLEAN", "en", "No"],
+    ["00123", "STRING", "de", "00123"],
+    ["unknown", "BOOLEAN", "en", "unknown"],
+    ["", "DOUBLE", "de", ""],
+    ["NaN", "DOUBLE", "de", "NaN"],
+    ["9007199254740993", "LONG", "en", "9007199254740993"],
+    ["0.1234567890123456789", "DOUBLE", "en", "0.1234567890123456789"],
+  ])(
+    "formats %s (%s, %s)",
+    (value, type, language, expected) => {
+      expect(
+        formatBackendTableCellV2(value, type, language),
+      ).toBe(expected);
+    },
+  );
 });

@@ -1,3 +1,5 @@
+import { Card } from "@/template/components/design-system/ui-elements/Card";
+
 import { useStore } from "react-redux";
 import type {
   TemplateRootState,
@@ -230,7 +232,14 @@ export function DynamicScreen({
 
   return element ? (
     <Screen>
+      <Card
+        padding="md"
+        style={{ width: "100%" }}
+      >
       {element}
+
+
+      </Card>
     </Screen>
   ) : (
     <LoadingScreen />

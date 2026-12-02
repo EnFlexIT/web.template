@@ -26,6 +26,7 @@ export type BackendDisplayContentModelV2 =
   | {
       kind: "table";
       headers: string[];
+      dataTypes: string[];
       rows: string[][];
     }
   | {
@@ -303,6 +304,7 @@ function mapTable(
   return {
     kind: "table",
     headers,
+    dataTypes: [...content.dataType],
     rows,
   };
 }
@@ -356,4 +358,93 @@ export function mapBackendDisplayContentV2(
     default:
       return { kind: "unsupported" };
   }
+}
+
+export function formatBackendTableCellV2(
+  value: string,
+  dataType: string,
+  language: string,
+): string {
+  const german = language.toLowerCase().startsWith("de");
+  const locale = german ? "de-DE" : "en-GB";
+
+  if (dataType === "BOOLEAN") {
+    const normalized = value.trim().toLowerCase();
+
+    if (normalized === "true") {
+      return german ? "Ja" : "Yes";
+    }
+
+    if (normalized === "false") {
+      return german ? "Nein" : "No";
+    }
+
+    return value;
+  }
+
+  if (
+    dataType === "DOUBLE" ||
+    dataType === "FLOAT" ||
+    dataType === "INTEGER" ||
+    dataType === "LONG"
+  ) {
+    const normalized = value.trim();
+
+    if (
+      !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(
+        normalized,
+      )
+    ) {
+      return value;
+    }
+
+    const number = Number(normalized);
+
+    if (
+      !Number.isFinite(number) ||
+      Math.abs(number) > Number.MAX_SAFE_INTEGER ||
+      (number === 0 && /[1-9]/.test(normalized))
+    ) {
+      return value;
+    }
+
+    if (
+      (dataType === "INTEGER" || dataType === "LONG") &&
+      !Number.isSafeInteger(number)
+    ) {
+      return value;
+    }
+
+    const formatted = new Intl.NumberFormat(locale, {
+      maximumSignificantDigits: 21,
+    }).format(number);
+
+    // Keep the original value if formatting would lose precision.
+    const canonical = normalized.replace(/^\+/, "");
+    const decimal = canonical.match(/^(-?)(\d+)(?:\.(\d+))?$/);
+
+    if (decimal) {
+      const expected =
+        decimal[1] +
+        decimal[2].replace(/^0+(?=\d)/, "") +
+        (decimal[3]
+          ? "." + decimal[3].replace(/0+$/, "")
+          : "");
+
+      const restored = german
+        ? formatted.replace(/\./g, "").replace(",", ".")
+        : formatted.replace(/,/g, "");
+
+      if (
+        expected.replace(/\.$/, "") !== restored &&
+        number !== 0
+      ) {
+        return value;
+      }
+    }
+
+    return formatted;
+  }
+
+  return value;
 }
