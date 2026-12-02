@@ -81,6 +81,14 @@ export function AbstractSiteContent({ abstractSiteContent }: AbstractSiteContent
     }
 
     if (
+        (
+            displayType === "SiteContentImage" &&
+            !isSiteContentImage(content)
+        ) ||
+        (
+            displayType === "SiteContentProperties" &&
+            !isSiteContentProperties(content)
+        ) ||
         displayType === "SiteContentChart" ||
         displayType === "SiteContentTableWithValues" ||
         displayType === "SiteContentTableWithReference"

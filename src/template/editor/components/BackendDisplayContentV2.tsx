@@ -1,4 +1,6 @@
 import React, { useMemo, useState } from "react";
+import { SiteContentPropertiesView } from "@/template/components/dynamic-content/content/SiteContentProperties";
+import { SiteContentImageView } from "@/template/components/dynamic-content/content/SiteContentImage";
 import { View, ScrollView } from "react-native";
 import { useTranslation } from "react-i18next";
 import { useUnistyles } from "react-native-unistyles";
@@ -33,6 +35,14 @@ export function BackendDisplayContentV2({
     () => createEnFlexChart(theme),
     [theme],
   );
+
+  if (model.kind === "properties") {
+    return <SiteContentPropertiesView model={model} />;
+  }
+
+  if (model.kind === "image") {
+    return <SiteContentImageView model={model} />;
+  }
 
   if (model.kind === "pie") {
     const size = Math.min(width, 280);

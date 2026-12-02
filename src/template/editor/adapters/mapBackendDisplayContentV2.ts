@@ -5,7 +5,24 @@ export interface BackendPiePointV2 {
   value: number;
 }
 
+export interface BackendImageModelV2 {
+  kind: "image";
+  mimeType: string;
+  dataInB64: string;
+}
+
+export interface BackendPropertiesModelV2 {
+  kind: "properties";
+  entries: {
+    key: string;
+    value: string;
+    valueType: string;
+  }[];
+}
+
 export type BackendDisplayContentModelV2 =
+  | BackendPropertiesModelV2
+  | BackendImageModelV2
   | {
       kind: "pie";
       title: string;
@@ -309,6 +326,91 @@ function mapTable(
   };
 }
 
+export function mapBackendImageV2(
+  content: unknown,
+): BackendImageModelV2 | { kind: "invalid" } {
+  if (
+    !isRecord(content) ||
+    typeof content.mimeType !== "string" ||
+    typeof content.dataInB64 !== "string"
+  ) {
+    return { kind: "invalid" };
+  }
+
+  const mimeType = content.mimeType.toLowerCase().trim();
+
+  const allowedTypes = [
+    "image/png",
+    "image/jpeg",
+    "image/gif",
+    "image/webp",
+  ];
+
+  if (!allowedTypes.includes(mimeType)) {
+    return { kind: "invalid" };
+  }
+
+  const data = content.dataInB64.replace(/\s/g, "");
+
+  if (
+    data.length === 0 ||
+    data.length % 4 !== 0 ||
+    !/^[A-Za-z0-9+/]+={0,2}$/.test(data)
+  ) {
+    return { kind: "invalid" };
+  }
+
+  return {
+    kind: "image",
+    mimeType,
+    dataInB64: data,
+  };
+}
+
+export function mapBackendPropertiesV2(
+  content: unknown,
+): BackendPropertiesModelV2 | { kind: "invalid" } {
+  if (
+    !isRecord(content) ||
+    !Array.isArray(content.propertyEntries)
+  ) {
+    return { kind: "invalid" };
+  }
+
+  const allowedTypes = [
+    "STRING",
+    "BOOLEAN",
+    "INTEGER",
+    "LONG",
+    "DOUBLE",
+  ];
+
+  const entries: BackendPropertiesModelV2["entries"] = [];
+
+  for (const entry of content.propertyEntries) {
+    if (
+      !isRecord(entry) ||
+      typeof entry.key !== "string" ||
+      typeof entry.value !== "string" ||
+      typeof entry.valueType !== "string" ||
+      !allowedTypes.includes(entry.valueType)
+    ) {
+      return { kind: "invalid" };
+    }
+
+    entries.push({
+      key: entry.key,
+      value: entry.value,
+      valueType: entry.valueType,
+    });
+  }
+
+  return {
+    kind: "properties",
+    entries,
+  };
+}
+
 export function mapBackendDisplayContentV2(
   content: unknown,
 ): BackendDisplayContentModelV2 {
@@ -317,6 +419,12 @@ export function mapBackendDisplayContentV2(
   }
 
   switch (content.abstractSiteContentType) {
+    case "SiteContentProperties":
+      return mapBackendPropertiesV2(content);
+
+    case "SiteContentImage":
+      return mapBackendImageV2(content);
+
     case "SiteContentChart": {
       if (!isRecord(content.chart)) {
         return { kind: "invalid" };

@@ -381,3 +381,177 @@ describe("Backend table formatting V2", () => {
     },
   );
 });
+
+describe("Backend image content V2", () => {
+  const png =
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=";
+
+  function imageContent(
+    mimeType: unknown = "image/png",
+    dataInB64: unknown = png,
+  ) {
+    return {
+      abstractSiteContentType: "SiteContentImage",
+      uniqueContentId: 20102,
+      editable: false,
+      updatePeriodInSeconds: 0,
+      mimeType,
+      dataInB64,
+    };
+  }
+
+  it("maps a direct PNG image", () => {
+    expect(
+      mapBackendDisplayContentV2(imageContent()),
+    ).toEqual({
+      kind: "image",
+      mimeType: "image/png",
+      dataInB64: png,
+    });
+  });
+
+  it.each([
+    "image/png",
+    "image/jpeg",
+    "image/gif",
+    "image/webp",
+  ])("accepts supported image MIME type %s", mime => {
+    expect(
+      mapBackendDisplayContentV2(
+        imageContent(mime),
+      ).kind,
+    ).toBe("image");
+  });
+
+  it.each([
+    "text/html",
+    "image/svg+xml",
+    "application/javascript",
+  ])("rejects unsupported MIME type %s", mime => {
+    expect(
+      mapBackendDisplayContentV2(
+        imageContent(mime),
+      ),
+    ).toEqual({ kind: "invalid" });
+  });
+
+  it.each([
+    "",
+    "!!!",
+    "https://example.com/image.png",
+    "data:image/png;base64,AAAA",
+    "abc",
+    null,
+  ])("rejects malformed image data %s", data => {
+    expect(
+      mapBackendDisplayContentV2(
+        imageContent("image/png", data),
+      ),
+    ).toEqual({ kind: "invalid" });
+  });
+
+  it("normalizes whitespace without modifying input", () => {
+    const input = imageContent(
+      "IMAGE/PNG",
+      png.slice(0, 20) + "\n" + png.slice(20),
+    );
+
+    const before = JSON.stringify(input);
+
+    expect(
+      mapBackendDisplayContentV2(input),
+    ).toEqual({
+      kind: "image",
+      mimeType: "image/png",
+      dataInB64: png,
+    });
+
+    expect(JSON.stringify(input)).toBe(before);
+  });
+});
+
+describe("Backend properties content V2", () => {
+  function propertiesContent(entries: unknown) {
+    return {
+      abstractSiteContentType: "SiteContentProperties",
+      uniqueContentId: 99002,
+      editable: false,
+      updatePeriodInSeconds: 0,
+      propertyEntries: entries,
+    };
+  }
+
+  it.each([
+    ["STRING", "Agent.Workbench"],
+    ["DOUBLE", "1250.5"],
+    ["INTEGER", "12"],
+    ["LONG", "9007199254740993"],
+    ["BOOLEAN", "true"],
+  ])("maps property type %s", (valueType, value) => {
+    const entry = {
+      key: "Example",
+      value,
+      valueType,
+    };
+
+    expect(
+      mapBackendDisplayContentV2(
+        propertiesContent([entry]),
+      ),
+    ).toEqual({
+      kind: "properties",
+      entries: [entry],
+    });
+  });
+
+  it("supports empty properties", () => {
+    expect(
+      mapBackendDisplayContentV2(
+        propertiesContent([]),
+      ),
+    ).toEqual({
+      kind: "properties",
+      entries: [],
+    });
+  });
+
+  it.each([
+    null,
+    {},
+    [null],
+    [{ key: "A", value: 42, valueType: "INTEGER" }],
+    [{ key: "A", value: "42" }],
+    [{ value: "42", valueType: "STRING" }],
+    [{ key: "A", value: "42", valueType: "UNKNOWN" }],
+  ])("rejects malformed entries %#", entries => {
+    expect(
+      mapBackendDisplayContentV2(
+        propertiesContent(entries),
+      ),
+    ).toEqual({ kind: "invalid" });
+  });
+
+  it("preserves input and entry order", () => {
+    const entries = [
+      { key: "Z", value: "1", valueType: "INTEGER" },
+      { key: "A", value: "true", valueType: "BOOLEAN" },
+    ];
+
+    const input = propertiesContent(entries);
+    const before = JSON.stringify(input);
+
+    const result = mapBackendDisplayContentV2(input);
+
+    expect(result).toEqual({
+      kind: "properties",
+      entries,
+    });
+
+    expect(JSON.stringify(input)).toBe(before);
+
+    if (result.kind === "properties") {
+      expect(result.entries).not.toBe(entries);
+      expect(result.entries[0]).not.toBe(entries[0]);
+    }
+  });
+});
