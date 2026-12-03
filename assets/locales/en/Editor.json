@@ -33,6 +33,24 @@
     "close": "Close"
   },
   "backendContent": {
+    "tableDraft": {
+      "title": "Configure table",
+      "localHint": "Local table draft with sample data. Leaving the selection discards the draft.",
+      "columns": "Columns",
+      "columnName": "Column name",
+      "addColumn": "Add column",
+      "removeColumn": "Remove column",
+      "rows": "Data rows",
+      "row": "Row {{index}}",
+      "addRow": "Add row",
+      "removeRow": "Remove row",
+      "true": "Yes",
+      "false": "No",
+      "invalidCell": "Invalid value for this data type.",
+      "invalid": "Enter unique column names and valid data values.",
+      "previewWorkspace": "The live preview is displayed in the workspace.",
+      "saveUnavailable": "Backend saving is not available yet. This draft has not been saved."
+    },
     "contentEditing": "Content editing",
     "structuredDraftPreview": "Local content draft - not saved",
     "structuredDraftInvalid": "The preview is available once valid data has been entered.",

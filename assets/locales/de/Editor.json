@@ -33,6 +33,24 @@
     "close": "Schließen"
   },
   "backendContent": {
+    "tableDraft": {
+      "title": "Tabelle konfigurieren",
+      "localHint": "Lokaler Tabellenentwurf mit Beispieldaten. Beim Verlassen der Auswahl wird der Entwurf verworfen.",
+      "columns": "Spalten",
+      "columnName": "Spaltenname",
+      "addColumn": "Spalte hinzuf\u00fcgen",
+      "removeColumn": "Spalte entfernen",
+      "rows": "Datenzeilen",
+      "row": "Zeile {{index}}",
+      "addRow": "Zeile hinzuf\u00fcgen",
+      "removeRow": "Zeile entfernen",
+      "true": "Ja",
+      "false": "Nein",
+      "invalidCell": "Ung\u00fcltiger Wert f\u00fcr diesen Datentyp.",
+      "invalid": "Bitte eindeutige Spaltennamen und g\u00fcltige Datenwerte eingeben.",
+      "previewWorkspace": "Die Live-Vorschau befindet sich in der Arbeitsfl\u00e4che.",
+      "saveUnavailable": "Die Backend-Speicherung ist noch nicht verf\u00fcgbar. Dieser Entwurf wurde nicht gespeichert."
+    },
     "contentEditing": "Inhaltsbearbeitung",
     "structuredDraftPreview": "Lokaler Inhaltsentwurf - nicht gespeichert",
     "structuredDraftInvalid": "Die Vorschau ist erst nach Eingabe g\u00fcltiger Daten verf\u00fcgbar.",

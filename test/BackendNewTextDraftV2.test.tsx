@@ -200,7 +200,6 @@ describe("Backend content type selection V2", () => {
   });
 
   it.each([
-    "Tabelle",
     "Bild",
     "Eigenschaften",
   ])("does not enable unverified writes for %s", label => {
@@ -410,3 +409,139 @@ jest.mock(
     return { ThemedTextInput: TextInput };
   },
 );
+
+describe("Integrated table draft V2", () => {
+  function openTable() {
+    render(
+      <BackendNewTextDraftV2
+        enableContentSelection
+        menuId={10003}
+        position={1}
+        getState={() => ({} as any)}
+        onSaved={async () => {}}
+      />,
+    );
+
+    fireEvent.press(
+      screen.getByText("Neuen Inhalt hinzuf\u00fcgen"),
+    );
+
+    fireEvent.press(screen.getByText("Tabelle"));
+  }
+
+  it("opens a configurable local table", () => {
+    openTable();
+
+    expect(
+      screen.getByTestId("backend-table-draft"),
+    ).toBeTruthy();
+
+    expect(
+      screen.getByTestId("table-column-1")
+        .props.value,
+    ).toBe("A");
+
+    expect(screen.queryByText("Speichern")).toBeNull();
+  });
+
+  it("updates typed table values in the preview", () => {
+    openTable();
+
+    fireEvent.changeText(
+      screen.getByTestId("table-cell-1-2"),
+      "42,5",
+    );
+
+    expect(
+      screen.getByTestId("chart-preview-mock")
+        .props.children,
+    ).toContain("42.5");
+  });
+
+  it("rejects invalid numeric cells", () => {
+    openTable();
+
+    fireEvent.changeText(
+      screen.getByTestId("table-cell-1-2"),
+      "invalid",
+    );
+
+    expect(
+      screen.queryByTestId("chart-preview-mock"),
+    ).toBeNull();
+  });
+
+  it("adds a row", () => {
+    openTable();
+
+    fireEvent.press(
+      screen.getByText("Zeile hinzuf\u00fcgen"),
+    );
+
+    expect(
+      screen.getByTestId("table-cell-3-1"),
+    ).toBeTruthy();
+  });
+
+  it("adds a column and matching cells", () => {
+    openTable();
+
+    fireEvent.press(
+      screen.getByText("Spalte hinzuf\u00fcgen"),
+    );
+
+    expect(
+      screen.getByTestId("table-column-4"),
+    ).toBeTruthy();
+
+    expect(
+      screen.getByTestId("table-cell-1-4"),
+    ).toBeTruthy();
+  });
+
+  it("removes a column and its corresponding cells", () => {
+    openTable();
+
+    const buttons = screen.getAllByText(
+      "Spalte entfernen",
+    );
+
+    fireEvent.press(buttons[0]);
+
+    expect(
+      screen.queryByTestId("table-column-1"),
+    ).toBeNull();
+
+    expect(
+      screen.queryByTestId("table-cell-1-1"),
+    ).toBeNull();
+  });
+
+  it("preserves values across language changes", async () => {
+    openTable();
+
+    fireEvent.changeText(
+      screen.getByTestId("table-cell-1-2"),
+      "123,5",
+    );
+
+    try {
+      await contentI18nAct(async () => {
+        await contentTestI18n.changeLanguage("en");
+      });
+
+      expect(
+        screen.getByText("Configure table"),
+      ).toBeTruthy();
+
+      expect(
+        screen.getByTestId("table-cell-1-2")
+          .props.value,
+      ).toBe("123,5");
+    } finally {
+      await contentI18nAct(async () => {
+        await contentTestI18n.changeLanguage("de");
+      });
+    }
+  });
+});

@@ -10,6 +10,7 @@ import { sanitizeContentHtml } from "../utils/sanitizeContentHtml";
 import { useBackendLiveContent } from "../context/BackendContentLivePreviewContext";
 import { ContentTextBlockEditor } from "./ContentTextBlockEditor";
 import { BackendChartDraftV2 } from "./BackendChartDraftV2";
+import { BackendTableDraftV2 } from "./BackendTableDraftV2";
 
 import {
   useCoordinatedTextOperationV2,
@@ -330,8 +331,17 @@ export function BackendNewTextDraftV2({
                   />
                 )}
 
+                {selectedType === "table" && (
+                  <BackendTableDraftV2
+                    key={`table-${menuId}`}
+                    menuId={menuId}
+                    disabled={operation.blocked}
+                  />
+                )}
+
                 {selectedType !== null &&
-                  selectedType !== "chart" && (
+                  selectedType !== "chart" &&
+                  selectedType !== "table" && (
                   <ThemedText>
                     {t("backendContent.contentSelection.pending")}
                   </ThemedText>
