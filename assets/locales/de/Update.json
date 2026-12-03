@@ -47,6 +47,18 @@
         "search": "Keine Änderungen entsprechen der aktuellen Suche."
       },
       "templateTranslations": {
+        "0_0_15": {
+          "1": "Auswahl von fünf dynamischen Inhaltstypen.",
+          "2": "Lokaler Diagrammeditor mit fünf Diagrammtypen.",
+          "3": "Lokaler Tabelleneditor mit typisierten Daten.",
+          "4": "Lokaler Bildeditor mit Dateiauswahl und Drag & Drop.",
+          "5": "Lokaler Editor für typisierte Eigenschaften.",
+          "6": "Gemeinsame Live-Vorschau lokaler Inhaltsentwürfe.",
+          "7": "Responsive Darstellung dynamischer Inhalte.",
+          "8": "Verbesserte deutsche und englische Benutzeroberfläche.",
+          "9": "Erweiterte Validierung und Isolation lokaler Entwürfe.",
+          "10": "Backend-Speicherung neuer strukturierter Inhalte noch nicht verfügbar."
+        },
         "0_0_14": {
           "1": "Die Release Notes werden entsprechend der gewählten Anwendungssprache auf Deutsch oder Englisch angezeigt."
         },
