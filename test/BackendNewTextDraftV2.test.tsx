@@ -200,7 +200,6 @@ describe("Backend content type selection V2", () => {
   });
 
   it.each([
-    "Bild",
     "Eigenschaften",
   ])("does not enable unverified writes for %s", label => {
     mountSelection();
@@ -538,6 +537,84 @@ describe("Integrated table draft V2", () => {
         screen.getByTestId("table-cell-1-2")
           .props.value,
       ).toBe("123,5");
+    } finally {
+      await contentI18nAct(async () => {
+        await contentTestI18n.changeLanguage("de");
+      });
+    }
+  });
+});
+
+jest.mock("expo-document-picker", () => ({
+  getDocumentAsync: jest.fn(async () => ({
+    canceled: true,
+    assets: null,
+  })),
+}));
+
+describe("Integrated image draft V2", () => {
+  function openImage() {
+    render(
+      <BackendNewTextDraftV2
+        enableContentSelection
+        menuId={10003}
+        position={1}
+        getState={() => ({} as any)}
+        onSaved={async () => {}}
+      />,
+    );
+
+    fireEvent.press(
+      screen.getByText("Neuen Inhalt hinzuf\u00fcgen"),
+    );
+
+    fireEvent.press(screen.getByText("Bild"));
+  }
+
+  it("opens the local image editor without saving", () => {
+    openImage();
+
+    expect(
+      screen.getByTestId("backend-image-draft"),
+    ).toBeTruthy();
+
+    expect(
+      screen.getByText("Bild ausw\u00e4hlen"),
+    ).toBeTruthy();
+
+    expect(screen.queryByText("Speichern")).toBeNull();
+  });
+
+  it("supports cancellation of the image draft", () => {
+    openImage();
+
+    fireEvent.press(screen.getByText("Abbrechen"));
+
+    expect(
+      screen.queryByTestId("backend-image-draft"),
+    ).toBeNull();
+
+    expect(
+      screen.getByText("Neuen Inhalt hinzuf\u00fcgen"),
+    ).toBeTruthy();
+  });
+
+  it("translates the image configuration", async () => {
+    openImage();
+
+    try {
+      await contentI18nAct(async () => {
+        await contentTestI18n.changeLanguage("en");
+      });
+
+      expect(
+        screen.getByText("Configure image"),
+      ).toBeTruthy();
+
+      expect(
+        screen.getByText("Select image"),
+      ).toBeTruthy();
+
     } finally {
       await contentI18nAct(async () => {
         await contentTestI18n.changeLanguage("de");

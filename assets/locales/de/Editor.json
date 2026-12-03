@@ -33,6 +33,28 @@
     "close": "Schließen"
   },
   "backendContent": {
+    "imageDraft": {
+      "dropZone": "Bild hierher ziehen",
+      "dropNow": "Bild jetzt loslassen",
+      "dropOrChoose": "Oder eine Datei manuell ausw\u00e4hlen.",
+      "multipleFiles": "Bitte nur eine Bilddatei gleichzeitig ausw\u00e4hlen.",
+      "title": "Bild konfigurieren",
+      "localHint": "Lokaler Bildentwurf. Beim Verlassen der Auswahl wird der Entwurf verworfen.",
+      "formats": "PNG, JPEG, GIF oder WebP. Maximal 5 MiB.",
+      "choose": "Bild ausw\u00e4hlen",
+      "replace": "Bild austauschen",
+      "remove": "Bild entfernen",
+      "reading": "Bild wird gelesen...",
+      "tooLarge": "Die Datei ist gr\u00f6\u00dfer als 5 MiB.",
+      "invalidFile": "Ung\u00fcltige oder nicht unterst\u00fctzte Bilddatei.",
+      "readFailed": "Die Bilddatei konnte nicht gelesen werden.",
+      "unsupportedPlatform": "Die Bildauswahl ist derzeit nur im Web verf\u00fcgbar.",
+      "fileName": "Datei: {{name}}",
+      "fileType": "Format: {{type}}",
+      "fileSize": "Gr\u00f6\u00dfe: {{size}} KiB",
+      "previewWorkspace": "Die Live-Vorschau befindet sich in der Arbeitsfl\u00e4che.",
+      "saveUnavailable": "Die Backend-Speicherung ist noch nicht verf\u00fcgbar. Dieser Entwurf wurde nicht gespeichert."
+    },
     "tableDraft": {
       "title": "Tabelle konfigurieren",
       "localHint": "Lokaler Tabellenentwurf mit Beispieldaten. Beim Verlassen der Auswahl wird der Entwurf verworfen.",

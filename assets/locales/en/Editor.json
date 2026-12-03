@@ -33,6 +33,28 @@
     "close": "Close"
   },
   "backendContent": {
+    "imageDraft": {
+      "dropZone": "Drag an image here",
+      "dropNow": "Drop image now",
+      "dropOrChoose": "Or select a file manually.",
+      "multipleFiles": "Please select only one image file at a time.",
+      "title": "Configure image",
+      "localHint": "Local image draft. Leaving the selection discards the draft.",
+      "formats": "PNG, JPEG, GIF or WebP. Maximum 5 MiB.",
+      "choose": "Select image",
+      "replace": "Replace image",
+      "remove": "Remove image",
+      "reading": "Reading image...",
+      "tooLarge": "The file exceeds 5 MiB.",
+      "invalidFile": "Invalid or unsupported image file.",
+      "readFailed": "The image file could not be read.",
+      "unsupportedPlatform": "Image selection is currently available on the web only.",
+      "fileName": "File: {{name}}",
+      "fileType": "Format: {{type}}",
+      "fileSize": "Size: {{size}} KiB",
+      "previewWorkspace": "The live preview is displayed in the workspace.",
+      "saveUnavailable": "Backend saving is not available yet. This draft has not been saved."
+    },
     "tableDraft": {
       "title": "Configure table",
       "localHint": "Local table draft with sample data. Leaving the selection discards the draft.",

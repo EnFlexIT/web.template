@@ -11,6 +11,7 @@ import { useBackendLiveContent } from "../context/BackendContentLivePreviewConte
 import { ContentTextBlockEditor } from "./ContentTextBlockEditor";
 import { BackendChartDraftV2 } from "./BackendChartDraftV2";
 import { BackendTableDraftV2 } from "./BackendTableDraftV2";
+import { BackendImageDraftV2 } from "./BackendImageDraftV2";
 
 import {
   useCoordinatedTextOperationV2,
@@ -339,9 +340,18 @@ export function BackendNewTextDraftV2({
                   />
                 )}
 
+                {selectedType === "image" && (
+                  <BackendImageDraftV2
+                    key={`image-${menuId}`}
+                    menuId={menuId}
+                    disabled={operation.blocked}
+                  />
+                )}
+
                 {selectedType !== null &&
                   selectedType !== "chart" &&
-                  selectedType !== "table" && (
+                  selectedType !== "table" &&
+                  selectedType !== "image" && (
                   <ThemedText>
                     {t("backendContent.contentSelection.pending")}
                   </ThemedText>
