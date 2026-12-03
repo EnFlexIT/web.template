@@ -33,6 +33,22 @@
     "close": "Schließen"
   },
   "backendContent": {
+    "propertiesDraft": {
+      "title": "Eigenschaften konfigurieren",
+      "localHint": "Lokaler Entwurf mit Beispieldaten. Beim Verlassen der Auswahl wird der Entwurf verworfen.",
+      "entry": "Eigenschaft {{index}}",
+      "key": "Schl\u00fcssel",
+      "value": "Wert",
+      "true": "Ja",
+      "false": "Nein",
+      "add": "Eigenschaft hinzuf\u00fcgen",
+      "remove": "Eigenschaft entfernen",
+      "invalidKey": "Bitte einen eindeutigen, nicht leeren Schl\u00fcssel eingeben.",
+      "invalidValue": "Ung\u00fcltiger Wert f\u00fcr diesen Datentyp.",
+      "invalid": "Bitte alle Schl\u00fcssel und Werte pr\u00fcfen.",
+      "previewWorkspace": "Die Live-Vorschau befindet sich in der Arbeitsfl\u00e4che.",
+      "saveUnavailable": "Die Backend-Speicherung ist noch nicht verf\u00fcgbar. Dieser Entwurf wurde nicht gespeichert."
+    },
     "imageDraft": {
       "dropZone": "Bild hierher ziehen",
       "dropNow": "Bild jetzt loslassen",

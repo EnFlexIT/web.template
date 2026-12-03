@@ -33,6 +33,22 @@
     "close": "Close"
   },
   "backendContent": {
+    "propertiesDraft": {
+      "title": "Configure properties",
+      "localHint": "Local draft with sample data. Leaving the selection discards the draft.",
+      "entry": "Property {{index}}",
+      "key": "Key",
+      "value": "Value",
+      "true": "Yes",
+      "false": "No",
+      "add": "Add property",
+      "remove": "Remove property",
+      "invalidKey": "Enter a unique, non-empty key.",
+      "invalidValue": "Invalid value for this data type.",
+      "invalid": "Check all property keys and values.",
+      "previewWorkspace": "The live preview is displayed in the workspace.",
+      "saveUnavailable": "Backend saving is not available yet. This draft has not been saved."
+    },
     "imageDraft": {
       "dropZone": "Drag an image here",
       "dropNow": "Drop image now",

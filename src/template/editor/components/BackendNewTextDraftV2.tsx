@@ -12,6 +12,7 @@ import { ContentTextBlockEditor } from "./ContentTextBlockEditor";
 import { BackendChartDraftV2 } from "./BackendChartDraftV2";
 import { BackendTableDraftV2 } from "./BackendTableDraftV2";
 import { BackendImageDraftV2 } from "./BackendImageDraftV2";
+import { BackendPropertiesDraftV2 } from "./BackendPropertiesDraftV2";
 
 import {
   useCoordinatedTextOperationV2,
@@ -348,13 +349,12 @@ export function BackendNewTextDraftV2({
                   />
                 )}
 
-                {selectedType !== null &&
-                  selectedType !== "chart" &&
-                  selectedType !== "table" &&
-                  selectedType !== "image" && (
-                  <ThemedText>
-                    {t("backendContent.contentSelection.pending")}
-                  </ThemedText>
+                {selectedType === "properties" && (
+                  <BackendPropertiesDraftV2
+                    key={`properties-${menuId}`}
+                    menuId={menuId}
+                    disabled={operation.blocked}
+                  />
                 )}
 
                 {selectedType !== null && (

@@ -207,7 +207,7 @@ describe("Backend content type selection V2", () => {
     fireEvent.press(screen.getByText(label));
 
     expect(
-      screen.getByText(/Es wurde nichts gespeichert/),
+      screen.getByTestId("backend-properties-draft"),
     ).toBeTruthy();
 
     expect(screen.queryByText("Speichern")).toBeNull();
@@ -620,5 +620,181 @@ describe("Integrated image draft V2", () => {
         await contentTestI18n.changeLanguage("de");
       });
     }
+  });
+});
+
+describe("Integrated properties draft V2", () => {
+  function openProperties() {
+    render(
+      <BackendNewTextDraftV2
+        enableContentSelection
+        menuId={10003}
+        position={1}
+        getState={() => ({} as any)}
+        onSaved={async () => {}}
+      />,
+    );
+
+    fireEvent.press(
+      screen.getByText("Neuen Inhalt hinzuf\u00fcgen"),
+    );
+
+    fireEvent.press(screen.getByText("Eigenschaften"));
+  }
+
+  it("opens a configurable local properties draft", () => {
+    openProperties();
+
+    expect(
+      screen.getByTestId("backend-properties-draft"),
+    ).toBeTruthy();
+
+    expect(
+      screen.getByTestId("property-key-1")
+        .props.value,
+    ).toBe("System");
+
+    expect(screen.queryByText("Speichern")).toBeNull();
+  });
+
+  it("updates property values in the preview", () => {
+    openProperties();
+
+    fireEvent.changeText(
+      screen.getByTestId("property-value-2"),
+      "42,5",
+    );
+
+    expect(
+      screen.getByTestId("chart-preview-mock")
+        .props.children,
+    ).toContain("42.5");
+  });
+
+  it("updates property keys", () => {
+    openProperties();
+
+    fireEvent.changeText(
+      screen.getByTestId("property-key-1"),
+      "Application",
+    );
+
+    expect(
+      screen.getByTestId("chart-preview-mock")
+        .props.children,
+    ).toContain("Application");
+  });
+
+  it("rejects invalid typed values", () => {
+    openProperties();
+
+    fireEvent.changeText(
+      screen.getByTestId("property-value-2"),
+      "invalid",
+    );
+
+    expect(
+      screen.queryByTestId("chart-preview-mock"),
+    ).toBeNull();
+  });
+
+  it("rejects duplicate keys", () => {
+    openProperties();
+
+    fireEvent.changeText(
+      screen.getByTestId("property-key-2"),
+      "System",
+    );
+
+    expect(
+      screen.queryByTestId("chart-preview-mock"),
+    ).toBeNull();
+  });
+
+  it("adds a property", () => {
+    openProperties();
+
+    fireEvent.press(
+      screen.getByText("Eigenschaft hinzuf\u00fcgen"),
+    );
+
+    expect(
+      screen.getByTestId("property-key-6"),
+    ).toBeTruthy();
+
+    expect(
+      screen.getByTestId("property-value-6"),
+    ).toBeTruthy();
+  });
+
+  it("removes a property", () => {
+    openProperties();
+
+    const buttons = screen.getAllByText(
+      "Eigenschaft entfernen",
+    );
+
+    fireEvent.press(buttons[0]);
+
+    expect(
+      screen.queryByTestId("property-key-1"),
+    ).toBeNull();
+  });
+
+  it("updates a BOOLEAN value", () => {
+    openProperties();
+
+    fireEvent.press(screen.getByText("Nein"));
+
+    const content = JSON.parse(
+      screen.getByTestId("chart-preview-mock")
+        .props.children,
+    );
+
+    expect(content.propertyEntries[4].value)
+      .toBe("false");
+  });
+
+  it("preserves values across language changes", async () => {
+    openProperties();
+
+    fireEvent.changeText(
+      screen.getByTestId("property-value-2"),
+      "42,5",
+    );
+
+    try {
+      await contentI18nAct(async () => {
+        await contentTestI18n.changeLanguage("en");
+      });
+
+      expect(
+        screen.getByText("Configure properties"),
+      ).toBeTruthy();
+
+      expect(
+        screen.getByTestId("property-value-2")
+          .props.value,
+      ).toBe("42,5");
+
+    } finally {
+      await contentI18nAct(async () => {
+        await contentTestI18n.changeLanguage("de");
+      });
+    }
+  });
+
+  it("discards the properties draft on cancellation", () => {
+    openProperties();
+
+    fireEvent.press(screen.getByText("Abbrechen"));
+
+    expect(
+      screen.queryByTestId("backend-properties-draft"),
+    ).toBeNull();
+
+    expect(
+      screen.queryByTestId("chart-preview-mock"),
+    ).toBeNull();
   });
 });
