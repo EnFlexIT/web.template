@@ -33,6 +33,30 @@
     "close": "Close"
   },
   "backendContent": {
+    "contentEditing": "Content editing",
+    "structuredDraftPreview": "Local content draft - not saved",
+    "structuredDraftInvalid": "The preview is available once valid data has been entered.",
+    "chartDraft": {
+      "previewWorkspace": "The live preview is displayed in the workspace.",
+      "title": "Configure chart",
+      "localHint": "Local draft with sample data. Changing the chart type or leaving the selection discards the draft.",
+      "chartTitle": "Chart title",
+      "seriesLabel": "Series name",
+      "showLegend": "Show legend",
+      "hideLegend": "Hide legend",
+      "xType": "X-value type",
+      "category": "Category",
+      "xValue": "X value",
+      "yValue": "Y value",
+      "dateTime": "Date and time (UTC)",
+      "dateHint": "Format: YYYY-MM-DD or YYYY-MM-DDTHH:mm:ssZ. Date-only values start at 00:00 UTC.",
+      "points": "Data points",
+      "addPoint": "Add data point",
+      "removePoint": "Remove data point",
+      "preview": "Live preview",
+      "invalid": "Invalid data points. Check X and Y values and the requirements of the selected chart type.",
+      "saveUnavailable": "Backend saving is not available yet. This draft has not been saved."
+    },
     "contentSelection": {
       "add": "Add new content",
       "title": "Select content type",

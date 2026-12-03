@@ -266,3 +266,147 @@ describe("Backend content type selection V2", () => {
     ).toBeTruthy();
   });
 });
+
+jest.mock(
+  "../src/template/editor/components/BackendDisplayContentV2",
+  () => {
+    const React = require("react");
+    const { Text } = require("react-native");
+
+    return {
+      BackendDisplayContentV2: ({ content }: any) =>
+        React.createElement(
+          Text,
+          { testID: "chart-preview-mock" },
+          JSON.stringify(content),
+        ),
+    };
+  },
+);
+
+describe("Integrated chart draft V2", () => {
+  function openChart() {
+    render(
+      <BackendNewTextDraftV2
+        enableContentSelection
+        menuId={10003}
+        position={1}
+        getState={() => ({} as any)}
+        onSaved={async () => {}}
+      />,
+    );
+
+    fireEvent.press(
+      screen.getByText("Neuen Inhalt hinzuf\u00fcgen"),
+    );
+
+    fireEvent.press(screen.getByText("Diagramm"));
+    fireEvent.press(screen.getByText("Liniendiagramm"));
+  }
+
+  it("updates the preview when the title changes", () => {
+    openChart();
+
+    fireEvent.changeText(
+      screen.getByTestId("chart-draft-title"),
+      "Solar energy",
+    );
+
+    expect(
+      screen.getByTestId("chart-preview-mock")
+        .props.children,
+    ).toContain("Solar energy");
+
+    expect(screen.queryByText("Speichern")).toBeNull();
+  });
+
+  it("rejects invalid numeric input", () => {
+    openChart();
+
+    fireEvent.changeText(
+      screen.getByTestId("chart-draft-y-1"),
+      "invalid",
+    );
+
+    expect(
+      screen.queryByTestId("chart-preview-mock"),
+    ).toBeNull();
+
+    expect(
+      screen.getByText(/Ung.ltige Datenpunkte/),
+    ).toBeTruthy();
+  });
+
+  it("preserves edited points across language changes", async () => {
+    openChart();
+
+    fireEvent.changeText(
+      screen.getByTestId("chart-draft-y-1"),
+      "42",
+    );
+
+    try {
+      await contentI18nAct(async () => {
+        await contentTestI18n.changeLanguage("en");
+      });
+
+      expect(
+        screen.getByText("Configure chart"),
+      ).toBeTruthy();
+
+      expect(
+        screen.getByTestId("chart-draft-y-1")
+          .props.value,
+      ).toBe("42");
+
+    } finally {
+      await contentI18nAct(async () => {
+        await contentTestI18n.changeLanguage("de");
+      });
+    }
+  });
+
+  it("adds and removes data points", () => {
+    openChart();
+
+    fireEvent.press(
+      screen.getByText("Datenpunkt hinzuf\u00fcgen"),
+    );
+
+    expect(
+      screen.getByTestId("chart-draft-x-4"),
+    ).toBeTruthy();
+
+    const removeButtons = screen.getAllByText(
+      "Datenpunkt entfernen",
+    );
+
+    fireEvent.press(
+      removeButtons[removeButtons.length - 1],
+    );
+
+    expect(
+      screen.queryByTestId("chart-draft-x-4"),
+    ).toBeNull();
+  });
+});
+
+jest.mock("react-native-unistyles", () => ({
+  useUnistyles: () => ({
+    theme: {
+      colors: {
+        text: "#202020",
+        card: "#ffffff",
+        border: "#cccccc",
+      },
+    },
+  }),
+}));
+
+jest.mock(
+  "../src/template/components/design-system/themed/ThemedTextInput",
+  () => {
+    const { TextInput } = require("react-native");
+    return { ThemedTextInput: TextInput };
+  },
+);

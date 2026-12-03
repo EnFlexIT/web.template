@@ -124,6 +124,7 @@ export function BackendMenuContentScreenV2({
   const {
     getLiveBlockHtml,
     getLiveNewHtml,
+    getLiveStructuredDraft,
     getLiveOrder,
     getOriginalOrder,
     setLiveOrder,
@@ -152,6 +153,8 @@ export function BackendMenuContentScreenV2({
   const selectedBlockId = getSelectedBlockId(menuId);
   const desktopEditorMode = editorMode && desktopSelectionEnabled;
   const liveNewHtml = getLiveNewHtml(menuId);
+  const liveStructuredDraft =
+    getLiveStructuredDraft?.(menuId) ?? null;
   const requestVersion = useRef(0);
 
   const sessionKey = useAppSelector(state => {
@@ -620,6 +623,7 @@ export function BackendMenuContentScreenV2({
   };
 
   const hasUnsavedPreview = () =>
+    liveStructuredDraft !== null ||
     liveNewHtml !== null ||
     blocks.some(block => {
       if (block.kind !== "text") {
@@ -1098,7 +1102,7 @@ export function BackendMenuContentScreenV2({
             <Pressable
               testID="backend-text-section-toggle"
               accessibilityRole="button"
-              accessibilityLabel={t("backendContent.selectedText")}
+              accessibilityLabel={t("backendContent.contentEditing")}
               accessibilityState={{
                 expanded: textSectionExpanded,
               }}
@@ -1115,7 +1119,7 @@ export function BackendMenuContentScreenV2({
                 fontSize: 16,
                 fontWeight: "600",
               }}>
-                {t("backendContent.selectedText")}
+                {t("backendContent.contentEditing")}
               </ThemedText>
 
               <ThemedText>
@@ -1630,6 +1634,40 @@ export function BackendMenuContentScreenV2({
             </View>
           );
         })}
+
+        {!editorMode &&
+          !loading &&
+          ready &&
+          liveStructuredDraft !== null && (
+            <View
+              testID="backend-structured-draft-preview"
+              style={{
+                gap: 12,
+                width: "100%",
+                minWidth: 0,
+                padding: 14,
+                borderRadius: 8,
+                borderWidth: 1,
+                borderColor: previewOnly
+                  ? "transparent"
+                  : "#3884d6",
+              }}
+            >
+              <ThemedText style={{ fontWeight: "600" }}>
+                {t("backendContent.structuredDraftPreview")}
+              </ThemedText>
+
+              {liveStructuredDraft.content !== null ? (
+                <BackendDisplayContentV2
+                  content={liveStructuredDraft.content}
+                />
+              ) : (
+                <ThemedText accessibilityRole="alert">
+                  {t("backendContent.structuredDraftInvalid")}
+                </ThemedText>
+              )}
+            </View>
+          )}
 
         {!editorMode && !loading && ready && liveNewHtml !== null && (
           <View style={{ gap: 10 }}>

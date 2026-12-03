@@ -9,6 +9,7 @@ import { ActionButton } from "@/template/components/design-system/ui-elements/Ac
 import { sanitizeContentHtml } from "../utils/sanitizeContentHtml";
 import { useBackendLiveContent } from "../context/BackendContentLivePreviewContext";
 import { ContentTextBlockEditor } from "./ContentTextBlockEditor";
+import { BackendChartDraftV2 } from "./BackendChartDraftV2";
 
 import {
   useCoordinatedTextOperationV2,
@@ -273,13 +274,30 @@ export function BackendNewTextDraftV2({
                     <ThemedText>
                       {t("backendContent.contentSelection.chartTitle")}
                     </ThemedText>
+                    <View style={{
+                      flexDirection: "row",
+                      flexWrap: "wrap",
+                      gap: 6,
+                    }}>
                     {CHART_TYPES.map(type => (
-                      <ActionButton
+                      <View
                         key={type}
+                        style={{
+                          flexBasis: 135,
+                          flexGrow: 1,
+                          minWidth: 0,
+                        }}
+                      >
+                      <ActionButton
+                        size="xs"
                         label={t(
                           `backendContent.contentSelection.charts.${type}`,
                         )}
-                        variant="secondary"
+                        variant={
+                          selectedChart === type
+                            ? "primary"
+                            : "secondary"
+                        }
                         disabled={operation.blocked}
                         onPress={() => {
                           if (!operation.blocked) {
@@ -287,7 +305,9 @@ export function BackendNewTextDraftV2({
                           }
                         }}
                       />
+                      </View>
                     ))}
+                    </View>
                     {selectedChart !== null && (
                       <ThemedText style={{ fontWeight: "600" }}>
                         {t("backendContent.contentSelection.selected", {
@@ -300,8 +320,18 @@ export function BackendNewTextDraftV2({
                   </View>
                 )}
 
+                {selectedType === "chart" &&
+                  selectedChart !== null && (
+                  <BackendChartDraftV2
+                    key={selectedChart}
+                    chartType={selectedChart}
+                    menuId={menuId}
+                    disabled={operation.blocked}
+                  />
+                )}
+
                 {selectedType !== null &&
-                  (selectedType !== "chart" || selectedChart !== null) && (
+                  selectedType !== "chart" && (
                   <ThemedText>
                     {t("backendContent.contentSelection.pending")}
                   </ThemedText>

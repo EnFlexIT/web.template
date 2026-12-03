@@ -98,7 +98,20 @@ export type BackendOrderSnapshotEntry = {
   position: number;
 };
 
+export type BackendStructuredDraftPreviewV2 = {
+  kind: "chart" | "table" | "image" | "properties";
+  content: unknown | null;
+};
+
 type LiveContext = {
+  getLiveStructuredDraft?: (
+    menuId: number,
+  ) => BackendStructuredDraftPreviewV2 | null;
+
+  setLiveStructuredDraft?: (
+    menuId: number,
+    draft: BackendStructuredDraftPreviewV2 | null,
+  ) => void;
   getLiveBlockHtml: (menuId: number, elementId: number) => string | undefined;
   getLiveNewHtml: (menuId: number) => string | null;
   setLiveBlockHtml: (menuId: number, elementId: number, html: string | null) => void;
@@ -167,6 +180,67 @@ export function BackendContentLivePreviewProvider({
   const currentScope = useRef(scope);
   currentScope.current = scope;
   const [live, setLive] = useState<LiveData | null>(null);
+
+  const [structuredDraft, setStructuredDraft] = useState<{
+    scope: string;
+    menuId: number;
+    draft: BackendStructuredDraftPreviewV2;
+  } | null>(null);
+
+  useLayoutEffect(() => {
+    setStructuredDraft(null);
+  }, [scope, writableScope]);
+
+  const getLiveStructuredDraft = useCallback(
+    (menuId: number): BackendStructuredDraftPreviewV2 | null =>
+      writableScope &&
+      structuredDraft?.scope === scope &&
+      structuredDraft.menuId === menuId
+        ? structuredDraft.draft
+        : null,
+    [structuredDraft, scope, writableScope],
+  );
+
+  const setLiveStructuredDraft = useCallback(
+    (
+      menuId: number,
+      draft: BackendStructuredDraftPreviewV2 | null,
+    ) => {
+      if (
+        !writableScope ||
+        currentScope.current !== scope ||
+        !Number.isSafeInteger(menuId) ||
+        menuId <= 0
+      ) {
+        return;
+      }
+
+      setStructuredDraft(previous => {
+        if (currentScope.current !== scope) {
+          return previous;
+        }
+
+        if (draft === null) {
+          return previous?.scope === scope &&
+            previous.menuId === menuId
+              ? null
+              : previous;
+        }
+
+        if (
+          previous?.scope === scope &&
+          previous.menuId === menuId &&
+          previous.draft.kind === draft.kind &&
+          previous.draft.content === draft.content
+        ) {
+          return previous;
+        }
+
+        return { scope, menuId, draft };
+      });
+    },
+    [scope, writableScope],
+  );
   const [liveOrder, setLiveOrderState] = useState<{
     scope: string;
     menuId: number;
@@ -648,6 +722,8 @@ export function BackendContentLivePreviewProvider({
 
   return (
     <BackendLiveContext.Provider value={{
+      getLiveStructuredDraft,
+      setLiveStructuredDraft,
       getLiveBlockHtml,
       getLiveNewHtml,
       setLiveBlockHtml,

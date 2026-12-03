@@ -33,6 +33,30 @@
     "close": "Schließen"
   },
   "backendContent": {
+    "contentEditing": "Inhaltsbearbeitung",
+    "structuredDraftPreview": "Lokaler Inhaltsentwurf - nicht gespeichert",
+    "structuredDraftInvalid": "Die Vorschau ist erst nach Eingabe g\u00fcltiger Daten verf\u00fcgbar.",
+    "chartDraft": {
+      "previewWorkspace": "Die Live-Vorschau befindet sich in der Arbeitsfl\u00e4che.",
+      "title": "Diagramm konfigurieren",
+      "localHint": "Lokaler Entwurf mit Beispieldaten. Beim Wechsel des Diagrammtyps oder beim Verlassen der Auswahl wird der Entwurf verworfen.",
+      "chartTitle": "Diagrammtitel",
+      "seriesLabel": "Datenreihenname",
+      "showLegend": "Legende anzeigen",
+      "hideLegend": "Legende ausblenden",
+      "xType": "Typ der X-Werte",
+      "category": "Kategorie",
+      "xValue": "X-Wert",
+      "yValue": "Y-Wert",
+      "dateTime": "Datum und Uhrzeit (UTC)",
+      "dateHint": "Format: YYYY-MM-DD oder YYYY-MM-DDTHH:mm:ssZ. Reine Datumswerte beginnen um 00:00 UTC.",
+      "points": "Datenpunkte",
+      "addPoint": "Datenpunkt hinzuf\u00fcgen",
+      "removePoint": "Datenpunkt entfernen",
+      "preview": "Live-Vorschau",
+      "invalid": "Ung\u00fcltige Datenpunkte. Bitte X- und Y-Werte sowie die Anforderungen des Diagrammtyps pr\u00fcfen.",
+      "saveUnavailable": "Die Backend-Speicherung ist noch nicht verf\u00fcgbar. Dieser Entwurf wurde nicht gespeichert."
+    },
     "contentSelection": {
       "add": "Neuen Inhalt hinzuf\u00fcgen",
       "title": "Inhaltstyp ausw\u00e4hlen",
