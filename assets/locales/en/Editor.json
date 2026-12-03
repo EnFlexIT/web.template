@@ -33,6 +33,29 @@
     "close": "Close"
   },
   "backendContent": {
+    "contentSelection": {
+      "add": "Add new content",
+      "title": "Select content type",
+      "chartTitle": "Select chart type",
+      "selected": "Selected: {{type}}",
+      "pending": "Configuration for this content type is not available yet. Nothing has been saved.",
+      "back": "Back to selection",
+      "cancel": "Cancel",
+      "types": {
+        "text": "Text",
+        "chart": "Chart",
+        "table": "Table",
+        "image": "Image",
+        "properties": "Properties"
+      },
+      "charts": {
+        "PieChart": "Pie chart",
+        "BarChart": "Bar chart",
+        "LineChart": "Line chart",
+        "TimeSeriesChart": "Time series chart",
+        "ScatterPlot": "Scatter plot"
+      }
+    },
     "displayEmptyTable": "No data available.",
     "displayReference": "Referenced data is not available yet.",
     "displayInvalid": "The content contains invalid data.",

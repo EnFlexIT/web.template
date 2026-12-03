@@ -117,3 +117,152 @@ describe("BackendNewTextDraftV2 Tiptap reuse", () => {
     expect(screen.getByText("TipTap: <p></p>")).toBeTruthy();
   });
 });
+
+jest.mock("../src/template/editor/context/useCoordinatedTextOperationV2", () => ({
+  useCoordinatedTextOperationV2: () => ({
+    blocked: false,
+    phase: "idle",
+    start: jest.fn(),
+    isMounted: () => true,
+  }),
+}));
+
+describe("Backend content type selection V2", () => {
+  function mountSelection() {
+    return render(
+      <BackendNewTextDraftV2
+        enableContentSelection
+        menuId={10003}
+        position={1}
+        getState={() => ({} as any)}
+        onSaved={async () => {}}
+      />,
+    );
+  }
+
+  function openSelection() {
+    fireEvent.press(
+      screen.getByText("Neuen Inhalt hinzuf\u00fcgen"),
+    );
+  }
+
+  it("offers all five content types", () => {
+    mountSelection();
+    openSelection();
+
+    for (const label of [
+      "Text",
+      "Diagramm",
+      "Tabelle",
+      "Bild",
+      "Eigenschaften",
+    ]) {
+      expect(screen.getByText(label)).toBeTruthy();
+    }
+  });
+
+  it("reuses the existing Tiptap text draft", () => {
+    mountSelection();
+    openSelection();
+    fireEvent.press(screen.getByText("Text"));
+
+    expect(
+      screen.getByText("TipTap: <p></p>"),
+    ).toBeTruthy();
+
+    fireEvent.press(
+      screen.getByText("Entwurf verwerfen"),
+    );
+
+    expect(
+      screen.getByText("Neuen Inhalt hinzuf\u00fcgen"),
+    ).toBeTruthy();
+  });
+
+  it.each([
+    "Kreisdiagramm",
+    "Balkendiagramm",
+    "Liniendiagramm",
+    "Zeitreihendiagramm",
+    "Streudiagramm",
+  ])("selects chart type %s without saving", label => {
+    mountSelection();
+    openSelection();
+
+    fireEvent.press(screen.getByText("Diagramm"));
+    fireEvent.press(screen.getByText(label));
+
+    expect(
+      screen.getByText(`Ausgew\u00e4hlt: ${label}`),
+    ).toBeTruthy();
+
+    expect(screen.queryByText("Speichern")).toBeNull();
+  });
+
+  it.each([
+    "Tabelle",
+    "Bild",
+    "Eigenschaften",
+  ])("does not enable unverified writes for %s", label => {
+    mountSelection();
+    openSelection();
+    fireEvent.press(screen.getByText(label));
+
+    expect(
+      screen.getByText(/Es wurde nichts gespeichert/),
+    ).toBeTruthy();
+
+    expect(screen.queryByText("Speichern")).toBeNull();
+  });
+
+  it("supports back navigation and cancellation", () => {
+    mountSelection();
+    openSelection();
+
+    fireEvent.press(screen.getByText("Diagramm"));
+    fireEvent.press(screen.getByText("Kreisdiagramm"));
+    fireEvent.press(
+      screen.getByText("Zur\u00fcck zur Auswahl"),
+    );
+
+    expect(screen.getByText("Bild")).toBeTruthy();
+    expect(
+      screen.queryByText("Ausgew\u00e4hlt: Kreisdiagramm"),
+    ).toBeNull();
+
+    fireEvent.press(screen.getByText("Abbrechen"));
+
+    expect(
+      screen.getByText("Neuen Inhalt hinzuf\u00fcgen"),
+    ).toBeTruthy();
+  });
+
+  it("preserves chart selection across language changes", async () => {
+    mountSelection();
+    openSelection();
+
+    fireEvent.press(screen.getByText("Diagramm"));
+    fireEvent.press(screen.getByText("Kreisdiagramm"));
+
+    try {
+      await contentI18nAct(async () => {
+        await contentTestI18n.changeLanguage("en");
+      });
+
+      expect(
+        screen.getByText("Selected: Pie chart"),
+      ).toBeTruthy();
+
+      expect(screen.getByText("Cancel")).toBeTruthy();
+
+    } finally {
+      await contentI18nAct(async () => {
+        await contentTestI18n.changeLanguage("de");
+      });
+    }
+
+    expect(
+      screen.getByText("Ausgew\u00e4hlt: Kreisdiagramm"),
+    ).toBeTruthy();
+  });
+});

@@ -1142,6 +1142,7 @@ export function BackendMenuContentScreenV2({
           <View style={{ gap: 8 }}>
 
           <BackendNewTextDraftV2
+            enableContentSelection
             key={scopeKey}
             menuId={menuId}
             position={blocks.length + 1}

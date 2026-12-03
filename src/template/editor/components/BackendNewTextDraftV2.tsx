@@ -18,7 +18,28 @@ import {
   loadBackendMenuContentFromStore,
 } from "../adapters/loadBackendMenuContentFromStore";
 
+const CONTENT_TYPES = [
+  "text",
+  "chart",
+  "table",
+  "image",
+  "properties",
+] as const;
+
+type ContentType = typeof CONTENT_TYPES[number];
+
+const CHART_TYPES = [
+  "PieChart",
+  "BarChart",
+  "LineChart",
+  "TimeSeriesChart",
+  "ScatterPlot",
+] as const;
+
+type ChartType = typeof CHART_TYPES[number];
+
 type Props = {
+  enableContentSelection?: boolean;
   menuId: number;
   position: number;
   getState: () => TemplateRootState;
@@ -35,6 +56,7 @@ export function BackendNewTextDraftV2({
   position,
   getState,
   onSaved,
+  enableContentSelection = false,
 }: Props) {
   const { t } = useTranslation(["Editor"]);
 
@@ -42,6 +64,11 @@ export function BackendNewTextDraftV2({
     useCoordinatedTextOperationV2(menuId, getState);
   const [messageId, setMessageId] = useState<number | null>(null);
   const [open, setOpen] = useState(false);
+  const [selectionOpen, setSelectionOpen] = useState(false);
+  const [selectedType, setSelectedType] =
+    useState<ContentType | null>(null);
+  const [selectedChart, setSelectedChart] =
+    useState<ChartType | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveLocked, setSaveLocked] = useState(false);
   const [message, setMessage] = useState("");
@@ -59,6 +86,32 @@ export function BackendNewTextDraftV2({
       liveSetterRef.current(menuId, null);
     };
   }, [menuId]);
+
+  const resetSelection = () => {
+    setSelectionOpen(false);
+    setSelectedType(null);
+    setSelectedChart(null);
+  };
+
+  const startTextDraft = () => {
+    if (busyRef.current || operation.blocked) return;
+    resetSelection();
+    setSaveLocked(false);
+    setMessage("");
+    setOpen(true);
+  };
+
+  const selectContentType = (type: ContentType) => {
+    if (busyRef.current || operation.blocked) return;
+
+    if (type === "text") {
+      startTextDraft();
+      return;
+    }
+
+    setSelectedType(type);
+    setSelectedChart(null);
+  };
 
   const discard = () => {
     if (busyRef.current) return;
@@ -161,14 +214,125 @@ export function BackendNewTextDraftV2({
   return (
     <View style={{ gap: 12 }}>
       {!open ? (
-        <ActionButton
-          label={t("backendContent.addText")}
-          onPress={() => {
-            setSaveLocked(false);
-            setMessage("");
-            setOpen(true);
-          }}
-        />
+        enableContentSelection ? (
+          <View style={{ gap: 12 }}>
+            {!selectionOpen ? (
+              <ActionButton
+                label={t("backendContent.contentSelection.add")}
+                disabled={operation.blocked}
+                onPress={() => {
+                  setSelectedType(null);
+                  setSelectedChart(null);
+                  setSelectionOpen(true);
+                }}
+              />
+            ) : (
+              <View style={{ gap: 12 }}>
+                <ThemedText style={{ fontWeight: "600" }}>
+                  {t("backendContent.contentSelection.title")}
+                </ThemedText>
+
+                {selectedType === null && (
+                  <View style={{
+                    flexDirection: "row",
+                    flexWrap: "wrap",
+                    gap: 8,
+                  }}>
+                    {CONTENT_TYPES.map(type => (
+                      <View
+                        key={type}
+                        style={{
+                          flexBasis: 140,
+                          flexGrow: 1,
+                          minWidth: 0,
+                        }}
+                      >
+                        <ActionButton
+                          label={t(
+                            `backendContent.contentSelection.types.${type}`,
+                          )}
+                          disabled={operation.blocked}
+                          variant="secondary"
+                          onPress={() => selectContentType(type)}
+                        />
+                      </View>
+                    ))}
+                  </View>
+                )}
+
+                {selectedType !== null && (
+                  <ThemedText style={{ fontWeight: "600" }}>
+                    {t(
+                      `backendContent.contentSelection.types.${selectedType}`,
+                    )}
+                  </ThemedText>
+                )}
+
+                {selectedType === "chart" && (
+                  <View style={{ gap: 8 }}>
+                    <ThemedText>
+                      {t("backendContent.contentSelection.chartTitle")}
+                    </ThemedText>
+                    {CHART_TYPES.map(type => (
+                      <ActionButton
+                        key={type}
+                        label={t(
+                          `backendContent.contentSelection.charts.${type}`,
+                        )}
+                        variant="secondary"
+                        disabled={operation.blocked}
+                        onPress={() => {
+                          if (!operation.blocked) {
+                            setSelectedChart(type);
+                          }
+                        }}
+                      />
+                    ))}
+                    {selectedChart !== null && (
+                      <ThemedText style={{ fontWeight: "600" }}>
+                        {t("backendContent.contentSelection.selected", {
+                          type: t(
+                            `backendContent.contentSelection.charts.${selectedChart}`,
+                          ),
+                        })}
+                      </ThemedText>
+                    )}
+                  </View>
+                )}
+
+                {selectedType !== null &&
+                  (selectedType !== "chart" || selectedChart !== null) && (
+                  <ThemedText>
+                    {t("backendContent.contentSelection.pending")}
+                  </ThemedText>
+                )}
+
+                {selectedType !== null && (
+                  <ActionButton
+                    label={t("backendContent.contentSelection.back")}
+                    variant="secondary"
+                    onPress={() => {
+                      setSelectedType(null);
+                      setSelectedChart(null);
+                    }}
+                  />
+                )}
+
+                <ActionButton
+                  label={t("backendContent.contentSelection.cancel")}
+                  variant="secondary"
+                  onPress={resetSelection}
+                />
+              </View>
+            )}
+          </View>
+        ) : (
+          <ActionButton
+            label={t("backendContent.addText")}
+            disabled={operation.blocked}
+            onPress={startTextDraft}
+          />
+        )
       ) : (
         <View style={{ gap: 12 }}>
           <ThemedText style={{ fontWeight: "600" }}>

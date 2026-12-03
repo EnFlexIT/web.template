@@ -33,6 +33,29 @@
     "close": "Schließen"
   },
   "backendContent": {
+    "contentSelection": {
+      "add": "Neuen Inhalt hinzuf\u00fcgen",
+      "title": "Inhaltstyp ausw\u00e4hlen",
+      "chartTitle": "Diagrammtyp ausw\u00e4hlen",
+      "selected": "Ausgew\u00e4hlt: {{type}}",
+      "pending": "Die Konfiguration dieses Inhaltstyps ist noch nicht verf\u00fcgbar. Es wurde nichts gespeichert.",
+      "back": "Zur\u00fcck zur Auswahl",
+      "cancel": "Abbrechen",
+      "types": {
+        "text": "Text",
+        "chart": "Diagramm",
+        "table": "Tabelle",
+        "image": "Bild",
+        "properties": "Eigenschaften"
+      },
+      "charts": {
+        "PieChart": "Kreisdiagramm",
+        "BarChart": "Balkendiagramm",
+        "LineChart": "Liniendiagramm",
+        "TimeSeriesChart": "Zeitreihendiagramm",
+        "ScatterPlot": "Streudiagramm"
+      }
+    },
     "displayEmptyTable": "Keine Daten vorhanden.",
     "displayReference": "Referenzdaten sind noch nicht verfügbar.",
     "displayInvalid": "Der Inhalt enthält ungültige Daten.",
