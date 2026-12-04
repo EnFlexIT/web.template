@@ -33,6 +33,21 @@
     "close": "Close"
   },
   "backendContent": {
+    "chartUpdate": {
+      "saved": "Chart has been updated.",
+      "reloadFailed": "The chart was saved but could not be reloaded.",
+      "uncertain": "The update could not be verified. Do not save again.",
+      "invalid": "This chart cannot be saved with the current inputs.",
+      "errors": {
+        "writesDisabled": "Backend updates are disabled.",
+        "invalidDraft": "The chart draft is invalid or unsupported.",
+        "notAuthorized": "No verified write permission.",
+        "staleSession": "The session has changed.",
+        "contentConflict": "The chart has changed since editing started. Please reload.",
+        "verificationFailed": "The update could not be verified.",
+        "requestFailed": "The update request failed."
+      }
+    },
     "structuredSave": {
       "disabled": "Backend saving has not been enabled yet.",
       "invalid": "Please complete all required inputs first.",

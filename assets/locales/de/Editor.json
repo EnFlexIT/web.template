@@ -33,6 +33,21 @@
     "close": "Schließen"
   },
   "backendContent": {
+    "chartUpdate": {
+      "saved": "Diagramm wurde aktualisiert.",
+      "reloadFailed": "Das Diagramm wurde gespeichert, konnte aber nicht neu geladen werden.",
+      "uncertain": "Die Aktualisierung konnte nicht sicher best\u00e4tigt werden. Bitte nicht erneut speichern.",
+      "invalid": "Dieses Diagramm kann mit den aktuellen Eingaben nicht gespeichert werden.",
+      "errors": {
+        "writesDisabled": "Die Backend-Aktualisierung ist deaktiviert.",
+        "invalidDraft": "Der Diagrammentwurf ist ung\u00fcltig oder wird nicht unterst\u00fctzt.",
+        "notAuthorized": "Keine best\u00e4tigte Schreibberechtigung.",
+        "staleSession": "Die Sitzung wurde ge\u00e4ndert.",
+        "contentConflict": "Das Diagramm wurde zwischenzeitlich ge\u00e4ndert. Bitte neu laden.",
+        "verificationFailed": "Die Aktualisierung konnte nicht best\u00e4tigt werden.",
+        "requestFailed": "Die Aktualisierungsanfrage ist fehlgeschlagen."
+      }
+    },
     "structuredSave": {
       "disabled": "Die Backend-Speicherung ist noch nicht freigegeben.",
       "invalid": "Bitte zuerst alle Eingaben vervollst\u00e4ndigen.",

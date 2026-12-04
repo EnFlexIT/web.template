@@ -69,6 +69,20 @@ import {
 import { BackendDisplayContentV2 } from "../components/BackendDisplayContentV2";
 import { BackendChartDraftV2 } from "../components/BackendChartDraftV2";
 import { readChartDraftV2 } from "../adapters/readChartDraftV2";
+
+import {
+  buildBackendChartUpdateRequestV2,
+} from "../adapters/buildBackendChartUpdateRequestV2";
+
+import {
+  saveBackendChartWithConflictCheckV2,
+  ChartUpdateErrorV2,
+  STRUCTURED_CONTENT_UPDATES_ENABLED,
+} from "../adapters/saveBackendChartWithConflictCheckV2";
+
+import {
+  useCoordinatedTextOperationV2,
+} from "../context/useCoordinatedTextOperationV2";
 import {
   buildChartDraftV2,
   type ChartDraft,
@@ -324,10 +338,33 @@ export function BackendMenuContentScreenV2({
     scopeKey: string;
     elementId: number;
     draft: ChartDraft;
+    original: unknown;
   } | null>(null);
 
   const existingChartEditRef = useRef(existingChartEdit);
   existingChartEditRef.current = existingChartEdit;
+
+  const chartOperation =
+    useCoordinatedTextOperationV2(menuId, getState);
+
+  const [chartSaving, setChartSaving] = useState(false);
+
+  const chartSaveBusyRef = useRef(false);
+
+  const [chartSaveMessage, setChartSaveMessage] =
+    useState("");
+
+  const [chartSaveLocked, setChartSaveLocked] =
+    useState(false);
+
+  const [existingSaveDraft, setExistingSaveDraft] =
+    useState<ChartDraft | null>(null);
+
+  useLayoutEffect(() => {
+    setChartSaveMessage("");
+    setChartSaveLocked(false);
+    setExistingSaveDraft(null);
+  }, [scopeKey]);
 
   const activeExistingChart =
     editorMode &&
@@ -335,7 +372,7 @@ export function BackendMenuContentScreenV2({
     canMove &&
     ready &&
     !loading &&
-    !operationBlocked &&
+    (!operationBlocked || chartSaving) &&
     existingChartEdit?.scopeKey === scopeKey &&
     existingChartEdit.elementId === selectedBlockId &&
     blocks.some(block =>
@@ -350,6 +387,7 @@ export function BackendMenuContentScreenV2({
   const cancelExistingChart = useCallback(() => {
     existingChartEditRef.current = null;
     setLiveStructuredDraft?.(menuId, null);
+    setExistingSaveDraft(null);
     setExistingChartEdit(null);
   }, [menuId, setLiveStructuredDraft]);
 
@@ -403,6 +441,134 @@ export function BackendMenuContentScreenV2({
       setLiveStructuredDraft,
     ],
   );
+
+  const receiveExistingSaveDraft = useCallback(
+    (draft: ChartDraft | null) => {
+      const session = existingChartEdit;
+
+      if (
+        !session ||
+        existingChartEditRef.current !== session ||
+        currentMoveScopeRef.current !== session.scopeKey ||
+        !screenMountedRef.current ||
+        chartSaveBusyRef.current
+      ) {
+        return;
+      }
+
+      setExistingSaveDraft(draft);
+    },
+    [existingChartEdit],
+  );
+
+  const existingUpdateValid =
+    activeExistingChart !== null &&
+    existingSaveDraft !== null &&
+    buildBackendChartUpdateRequestV2({
+      elementId: activeExistingChart.elementId,
+      original: activeExistingChart.original,
+      draft: existingSaveDraft,
+    }).ok;
+
+  const saveExistingChart = async () => {
+    const session = activeExistingChart;
+    const draft = existingSaveDraft;
+
+    if (
+      !STRUCTURED_CONTENT_UPDATES_ENABLED ||
+      !session ||
+      !draft ||
+      !existingUpdateValid ||
+      chartSaving ||
+      chartSaveBusyRef.current ||
+      chartSaveLocked ||
+      chartOperation.blocked
+    ) {
+      return;
+    }
+
+    const active = chartOperation.start("update");
+
+    if (!active) return;
+
+    chartSaveBusyRef.current = true;
+    setChartSaving(true);
+    setChartSaveMessage("");
+
+    let verified = false;
+
+    const isCurrent = () =>
+      active.isCurrent() &&
+      screenMountedRef.current &&
+      currentMoveScopeRef.current === session.scopeKey &&
+      existingChartEditRef.current === session;
+
+    try {
+      await saveBackendChartWithConflictCheckV2({
+        elementId: session.elementId,
+        original: session.original,
+        draft,
+        getState,
+        isCurrent,
+        onWriteStarted: active.onWriteStarted,
+      });
+
+      verified = true;
+
+      if (!isCurrent()) return;
+
+      cancelExistingChart();
+
+      setChartSaveMessage(
+        "backendContent.chartUpdate.saved",
+      );
+
+      try {
+        await reload();
+      } catch {
+        if (
+          active.isCurrent() &&
+          currentMoveScopeRef.current === session.scopeKey
+        ) {
+          setChartSaveMessage(
+            "backendContent.chartUpdate.reloadFailed",
+          );
+        }
+      }
+    } catch (error) {
+      if (!isCurrent()) return;
+
+      const attempted =
+        active.hasStartedWriting() ||
+        (
+          error instanceof ChartUpdateErrorV2 &&
+          error.writeAttempted
+        );
+
+      setChartSaveLocked(attempted);
+
+      if (attempted) {
+        setChartSaveMessage(
+          "backendContent.chartUpdate.uncertain",
+        );
+      } else if (error instanceof ChartUpdateErrorV2) {
+        setChartSaveMessage(
+          `backendContent.chartUpdate.errors.${error.code}`,
+        );
+      } else {
+        setChartSaveMessage(
+          "backendContent.chartUpdate.errors.requestFailed",
+        );
+      }
+    } finally {
+      active.finish(verified);
+      chartSaveBusyRef.current = false;
+
+      if (screenMountedRef.current) {
+        setChartSaving(false);
+      }
+    }
+  };
 
   const createOperationGuard = () => {
     const initial = {
@@ -1227,6 +1393,12 @@ export function BackendMenuContentScreenV2({
           }}>
 
 
+        {editorMode && !!chartSaveMessage && (
+          <ThemedText accessibilityRole="alert">
+            {t(chartSaveMessage)}
+          </ThemedText>
+        )}
+
         {editorMode &&
           activeExistingChart && (
           <View style={{ gap: 12 }}>
@@ -1235,14 +1407,50 @@ export function BackendMenuContentScreenV2({
               chartType={activeExistingChart.draft.chartType}
               initialDraft={activeExistingChart.draft}
               menuId={menuId}
-              disabled={operationBlocked}
+              disabled={operationBlocked || chartSaving}
               onExistingPreviewChange={publishExistingChart}
+              onSaveDraftChange={receiveExistingSaveDraft}
             />
+
+            <ActionButton
+              label={
+                chartSaving
+                  ? t("backendContent.savingOnline")
+                  : t("backendContent.saveOnline")
+              }
+              disabled={
+                !STRUCTURED_CONTENT_UPDATES_ENABLED ||
+                !existingUpdateValid ||
+                chartOperation.blocked ||
+                chartSaving ||
+                chartSaveLocked
+              }
+              onPress={() => void saveExistingChart()}
+            />
+
+            {!STRUCTURED_CONTENT_UPDATES_ENABLED && (
+              <ThemedText>
+                {t("backendContent.structuredSave.disabled")}
+              </ThemedText>
+            )}
+
+            {STRUCTURED_CONTENT_UPDATES_ENABLED &&
+              !existingUpdateValid &&
+              !chartSaving && (
+                <ThemedText>
+                  {t("backendContent.chartUpdate.invalid")}
+                </ThemedText>
+              )}
 
             <ActionButton
               label={t("backendContent.cancel")}
               variant="secondary"
-              onPress={cancelExistingChart}
+              disabled={chartSaving}
+              onPress={() => {
+                if (!chartSaveBusyRef.current) {
+                  cancelExistingChart();
+                }
+              }}
             />
           </View>
         )}
@@ -1650,8 +1858,14 @@ export function BackendMenuContentScreenV2({
                           scopeKey,
                           elementId: block.backendContentId,
                           draft: importedChart,
+                          original: JSON.parse(
+                            JSON.stringify(block.original),
+                          ) as unknown,
                         };
 
+                        setChartSaveMessage("");
+                        setChartSaveLocked(false);
+                        setExistingSaveDraft(null);
                         existingChartEditRef.current = session;
 
                         setLiveStructuredDraft?.(menuId, {
