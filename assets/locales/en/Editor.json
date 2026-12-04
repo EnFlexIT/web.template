@@ -33,6 +33,27 @@
     "close": "Close"
   },
   "backendContent": {
+    "structuredSave": {
+      "disabled": "Backend saving has not been enabled yet.",
+      "invalid": "Please complete all required inputs first.",
+      "created": "Content #{{id}} has been saved.",
+      "reloadFailed": "Content #{{id}} has been saved but could not be reloaded.",
+      "errors": {
+        "writesDisabled": "Backend saving is disabled.",
+        "invalidDraft": "The content draft is invalid.",
+        "notAuthorized": "No verified write permission.",
+        "staleSession": "The session has changed.",
+        "menuConflict": "Menu content has changed. Please reload.",
+        "invalidResponse": "The server returned an invalid response.",
+        "verificationFailed": "The saved content could not be verified.",
+        "requestFailed": "The save request failed."
+      }
+    },
+    "selectChart": "Select chart {{id}}",
+    "chartContent": "Chart {{id}}",
+    "editSelectedChart": "Edit selected chart",
+    "existingChartPreview": "Local chart preview - not saved",
+    "chartImportUnsupported": "This chart configuration cannot be edited yet.",
     "propertiesDraft": {
       "title": "Configure properties",
       "localHint": "Local draft with sample data. Leaving the selection discards the draft.",
@@ -93,6 +114,8 @@
     "structuredDraftPreview": "Local content draft - not saved",
     "structuredDraftInvalid": "The preview is available once valid data has been entered.",
     "chartDraft": {
+      "existingTitle": "Edit existing chart",
+      "existingHint": "Local editing. The original chart remains unchanged.",
       "previewWorkspace": "The live preview is displayed in the workspace.",
       "title": "Configure chart",
       "localHint": "Local draft with sample data. Changing the chart type or leaving the selection discards the draft.",

@@ -101,6 +101,7 @@ export type BackendOrderSnapshotEntry = {
 export type BackendStructuredDraftPreviewV2 = {
   kind: "chart" | "table" | "image" | "properties";
   content: unknown | null;
+  elementId?: number;
 };
 
 type LiveContext = {
@@ -210,7 +211,14 @@ export function BackendContentLivePreviewProvider({
         !writableScope ||
         currentScope.current !== scope ||
         !Number.isSafeInteger(menuId) ||
-        menuId <= 0
+        menuId <= 0 ||
+        (
+          draft?.elementId !== undefined &&
+          (
+            !Number.isSafeInteger(draft.elementId) ||
+            draft.elementId <= 0
+          )
+        )
       ) {
         return;
       }

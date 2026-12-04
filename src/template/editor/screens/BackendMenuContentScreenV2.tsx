@@ -67,6 +67,12 @@ import {
   ContentTextBlockViewer,
 } from "../components/ContentTextBlockViewer";
 import { BackendDisplayContentV2 } from "../components/BackendDisplayContentV2";
+import { BackendChartDraftV2 } from "../components/BackendChartDraftV2";
+import { readChartDraftV2 } from "../adapters/readChartDraftV2";
+import {
+  buildChartDraftV2,
+  type ChartDraft,
+} from "../adapters/buildChartDraftV2";
 
 import {
   ThemedText,
@@ -125,6 +131,7 @@ export function BackendMenuContentScreenV2({
     getLiveBlockHtml,
     getLiveNewHtml,
     getLiveStructuredDraft,
+    setLiveStructuredDraft,
     getLiveOrder,
     getOriginalOrder,
     setLiveOrder,
@@ -312,6 +319,90 @@ export function BackendMenuContentScreenV2({
   }, [reload, refreshVersion]);
 
   const ready = loadedScope === scopeKey;
+
+  const [existingChartEdit, setExistingChartEdit] = useState<{
+    scopeKey: string;
+    elementId: number;
+    draft: ChartDraft;
+  } | null>(null);
+
+  const existingChartEditRef = useRef(existingChartEdit);
+  existingChartEditRef.current = existingChartEdit;
+
+  const activeExistingChart =
+    editorMode &&
+    desktopEditorMode &&
+    canMove &&
+    ready &&
+    !loading &&
+    !operationBlocked &&
+    existingChartEdit?.scopeKey === scopeKey &&
+    existingChartEdit.elementId === selectedBlockId &&
+    blocks.some(block =>
+      block.backendContentId === existingChartEdit.elementId &&
+      block.kind !== "text" &&
+      block.original.editable === true &&
+      readChartDraftV2(block.original) !== null
+    )
+      ? existingChartEdit
+      : null;
+
+  const cancelExistingChart = useCallback(() => {
+    existingChartEditRef.current = null;
+    setLiveStructuredDraft?.(menuId, null);
+    setExistingChartEdit(null);
+  }, [menuId, setLiveStructuredDraft]);
+
+  useLayoutEffect(() => {
+    if (existingChartEdit && !activeExistingChart) {
+      cancelExistingChart();
+    }
+  }, [
+    existingChartEdit,
+    activeExistingChart,
+    cancelExistingChart,
+  ]);
+
+  useLayoutEffect(() => {
+    if (!existingChartEdit) return;
+
+    existingChartEditRef.current = existingChartEdit;
+
+    return () => {
+      existingChartEditRef.current = null;
+      setLiveStructuredDraft?.(menuId, null);
+    };
+  }, [
+    existingChartEdit,
+    menuId,
+    setLiveStructuredDraft,
+  ]);
+
+  const publishExistingChart = useCallback(
+    (content: ReturnType<typeof buildChartDraftV2>) => {
+      const session = existingChartEdit;
+
+      if (
+        !session ||
+        existingChartEditRef.current !== session ||
+        currentMoveScopeRef.current !== session.scopeKey ||
+        !screenMountedRef.current
+      ) {
+        return;
+      }
+
+      setLiveStructuredDraft?.(menuId, {
+        kind: "chart",
+        elementId: session.elementId,
+        content,
+      });
+    },
+    [
+      existingChartEdit,
+      menuId,
+      setLiveStructuredDraft,
+    ],
+  );
 
   const createOperationGuard = () => {
     const initial = {
@@ -1137,6 +1228,27 @@ export function BackendMenuContentScreenV2({
 
 
         {editorMode &&
+          activeExistingChart && (
+          <View style={{ gap: 12 }}>
+            <BackendChartDraftV2
+              key={`${scopeKey}|existing-chart|${activeExistingChart.elementId}`}
+              chartType={activeExistingChart.draft.chartType}
+              initialDraft={activeExistingChart.draft}
+              menuId={menuId}
+              disabled={operationBlocked}
+              onExistingPreviewChange={publishExistingChart}
+            />
+
+            <ActionButton
+              label={t("backendContent.cancel")}
+              variant="secondary"
+              onPress={cancelExistingChart}
+            />
+          </View>
+        )}
+
+        {editorMode &&
+          !existingChartEdit &&
           canMove &&
           ready &&
           !loading &&
@@ -1383,7 +1495,10 @@ export function BackendMenuContentScreenV2({
           </View>
         )}
 
-        {!loading && ready && displayedBlocks.map((block, index) => {
+        {!loading &&
+          ready &&
+          !(editorMode && existingChartEdit) &&
+          displayedBlocks.map((block, index) => {
           const key = String(block.backendContentId);
 
           if (
@@ -1394,21 +1509,176 @@ export function BackendMenuContentScreenV2({
           }
 
           if (block.kind !== "text") {
+            const isChart =
+              block.original.abstractSiteContentType === "SiteContentChart";
+
+            const importedChart = isChart
+              ? readChartDraftV2(block.original)
+              : null;
+
+            const editingExisting =
+              liveStructuredDraft?.elementId !== undefined;
+
+            const matchingPreview =
+              liveStructuredDraft?.elementId === block.backendContentId &&
+              liveStructuredDraft.kind === "chart"
+                ? liveStructuredDraft
+                : null;
+
+            const selected =
+              !previewOnly &&
+              selectedBlockId === block.backendContentId;
+
             if (!editorMode) {
+              const selectable =
+                isChart &&
+                desktopSelectionEnabled &&
+                canMove &&
+                !previewOnly &&
+                !editingExisting;
+
               return (
-                <View key={key} style={{ width: "100%", minWidth: 0 }}>
-                  <BackendDisplayContentV2 content={block.original} />
+                <View
+                  key={key}
+                  style={{
+                    width: "100%",
+                    minWidth: 0,
+                    padding: isChart ? 10 : 0,
+                    borderWidth: isChart ? 2 : 0,
+                    borderRadius: 6,
+                    borderColor: selected
+                      ? "#3884d6"
+                      : "transparent",
+                  }}
+                >
+                  <Pressable
+                    testID={`backend-preview-select-${block.backendContentId}`}
+                    accessibilityRole={isChart ? "button" : undefined}
+                    accessibilityLabel={isChart
+                      ? t("backendContent.selectChart", {
+                          id: block.backendContentId,
+                        })
+                      : undefined}
+                    accessibilityState={{
+                      selected,
+                      disabled: !selectable,
+                    }}
+                    disabled={!selectable}
+                    onPress={() => {
+                      if (selectable) {
+                        requestDesktopSelection(
+                          menuId,
+                          block.backendContentId,
+                        );
+                      }
+                    }}
+                    style={{
+                      width: "100%",
+                      minWidth: 0,
+                    }}
+                  >
+                    {matchingPreview ? (
+                      <View style={{ gap: 8 }}>
+                        <ThemedText>
+                          {t("backendContent.existingChartPreview")}
+                        </ThemedText>
+
+                        {matchingPreview.content !== null ? (
+                          <BackendDisplayContentV2
+                            content={matchingPreview.content}
+                          />
+                        ) : (
+                          <ThemedText accessibilityRole="alert">
+                            {t("backendContent.structuredDraftInvalid")}
+                          </ThemedText>
+                        )}
+                      </View>
+                    ) : (
+                      <BackendDisplayContentV2
+                        content={block.original}
+                      />
+                    )}
+                  </Pressable>
                 </View>
               );
             }
 
+            const canEditChart =
+              isChart &&
+              importedChart !== null &&
+              block.original.editable === true &&
+              desktopEditorMode &&
+              canMove &&
+              !!setLiveStructuredDraft &&
+              !operationBlocked &&
+              !moving &&
+              !removing &&
+              !pendingMove &&
+              !pendingRemoval &&
+              !hasLocalReorder &&
+              !hasUnsavedPreview();
+
             return (
               <View key={key} style={{ gap: 8 }}>
-                <ThemedText>
-                  {t("backendContent.contentId", { id: block.backendContentId })}:{" "}
-                  {t("backendContent.unsupportedType")}
-                </ThemedText>
-                {editorMode && renderMoveActions(block.backendContentId, index)}
+                <View style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 8,
+                }}>
+                  <ThemedText>
+                    {isChart
+                      ? t("backendContent.chartContent", {
+                          id: block.backendContentId,
+                        })
+                      : t("backendContent.unsupportedType")}
+                  </ThemedText>
+
+                  {isChart && (
+                    <ActionButton
+                      icon="edit"
+                      iconSize={18}
+                      tooltip={t("backendContent.editSelectedChart")}
+                      variant="secondary"
+                      disabled={!canEditChart}
+                      onPress={() => {
+                        if (!canEditChart || !importedChart) {
+                          return;
+                        }
+
+                        const session = {
+                          scopeKey,
+                          elementId: block.backendContentId,
+                          draft: importedChart,
+                        };
+
+                        existingChartEditRef.current = session;
+
+                        setLiveStructuredDraft?.(menuId, {
+                          kind: "chart",
+                          elementId: session.elementId,
+                          content: buildChartDraftV2(session.draft),
+                        });
+
+                        setExistingChartEdit(session);
+                      }}
+                    />
+                  )}
+                </View>
+
+                {isChart && block.original.editable !== true && (
+                  <ThemedText>
+                    {t("backendContent.notEditable")}
+                  </ThemedText>
+                )}
+
+                {isChart && importedChart === null && (
+                  <ThemedText>
+                    {t("backendContent.chartImportUnsupported")}
+                  </ThemedText>
+                )}
+
+                {renderMoveActions(block.backendContentId, index)}
               </View>
             );
           }
@@ -1605,7 +1875,11 @@ export function BackendMenuContentScreenV2({
 
               {!editorMode && (
                 <Pressable
-                  disabled={previewOnly || !desktopSelectionEnabled}
+                  disabled={
+                    previewOnly ||
+                    !desktopSelectionEnabled ||
+                    liveStructuredDraft?.elementId !== undefined
+                  }
                   accessibilityRole="button"
                   accessibilityLabel={t("backendContent.selectText", { id: block.backendContentId })}
                   accessibilityState={{
@@ -1614,7 +1888,15 @@ export function BackendMenuContentScreenV2({
                   }}
                   testID={`backend-preview-select-${block.backendContentId}`}
                   onPress={() => {
-                    if (!previewOnly) requestDesktopSelection(menuId, block.backendContentId);
+                    if (
+                      !previewOnly &&
+                      liveStructuredDraft?.elementId === undefined
+                    ) {
+                      requestDesktopSelection(
+                        menuId,
+                        block.backendContentId,
+                      );
+                    }
                   }}
                   style={{ minWidth: 0, alignItems: "flex-start", alignSelf: "stretch" }}
                 >
@@ -1638,7 +1920,8 @@ export function BackendMenuContentScreenV2({
         {!editorMode &&
           !loading &&
           ready &&
-          liveStructuredDraft !== null && (
+          liveStructuredDraft !== null &&
+          liveStructuredDraft.elementId === undefined && (
             <View
               testID="backend-structured-draft-preview"
               style={{

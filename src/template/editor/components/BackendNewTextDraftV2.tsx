@@ -1,8 +1,22 @@
 import { useTranslation } from "react-i18next";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import type { TemplateRootState } from "@/template/state/store/templateStoreTypes";
 import { createBackendTextFromStoreV2 } from "../adapters/createBackendTextFromStoreV2";
+
+import {
+  createBackendStructuredContentV2,
+  StructuredCreateErrorV2,
+  STRUCTURED_CONTENT_WRITES_ENABLED,
+} from "../adapters/createBackendStructuredContentV2";
+
+import type {
+  StructuredContentDraftV2,
+} from "../adapters/buildStructuredContentCreateRequestV2";
+
+import {
+  buildStructuredContentCreateRequestV2,
+} from "../adapters/buildStructuredContentCreateRequestV2";
 
 import { ThemedText } from "@/template/components/design-system/themed/ThemedText";
 import { ActionButton } from "@/template/components/design-system/ui-elements/ActionButton";
@@ -73,6 +87,73 @@ export function BackendNewTextDraftV2({
     useState<ContentType | null>(null);
   const [selectedChart, setSelectedChart] =
     useState<ChartType | null>(null);
+  const [structuredInput, setStructuredInput] =
+    useState<StructuredContentDraftV2 | null>(null);
+
+  const handleChartDraft = useCallback(
+    (draft: Extract<
+      StructuredContentDraftV2,
+      { kind: "chart" }
+    >["draft"] | null) => {
+      setStructuredInput(previous =>
+        draft
+          ? { kind: "chart", draft }
+          : previous?.kind === "chart"
+            ? null
+            : previous,
+      );
+    },
+    [],
+  );
+
+  const handleTableDraft = useCallback(
+    (draft: Extract<
+      StructuredContentDraftV2,
+      { kind: "table" }
+    >["draft"] | null) => {
+      setStructuredInput(previous =>
+        draft
+          ? { kind: "table", draft }
+          : previous?.kind === "table"
+            ? null
+            : previous,
+      );
+    },
+    [],
+  );
+
+  const handleImageDraft = useCallback(
+    (draft: Extract<
+      StructuredContentDraftV2,
+      { kind: "image" }
+    >["draft"] | null) => {
+      setStructuredInput(previous =>
+        draft
+          ? { kind: "image", draft }
+          : previous?.kind === "image"
+            ? null
+            : previous,
+      );
+    },
+    [],
+  );
+
+  const handlePropertiesDraft = useCallback(
+    (draft: Extract<
+      StructuredContentDraftV2,
+      { kind: "properties" }
+    >["draft"] | null) => {
+      setStructuredInput(previous =>
+        draft
+          ? { kind: "properties", draft }
+          : previous?.kind === "properties"
+            ? null
+            : previous,
+      );
+    },
+    [],
+  );
+
   const [saving, setSaving] = useState(false);
   const [saveLocked, setSaveLocked] = useState(false);
   const [message, setMessage] = useState("");
@@ -92,6 +173,7 @@ export function BackendNewTextDraftV2({
   }, [menuId]);
 
   const resetSelection = () => {
+    setStructuredInput(null);
     setSelectionOpen(false);
     setSelectedType(null);
     setSelectedChart(null);
@@ -124,6 +206,125 @@ export function BackendNewTextDraftV2({
     setHtml("<p></p>");
     setSaveLocked(false);
     setMessage("");
+  };
+
+  const structuredEditorSelected =
+    selectedType === "table" ||
+    selectedType === "image" ||
+    selectedType === "properties" ||
+    (
+      selectedType === "chart" &&
+      selectedChart !== null
+    );
+
+  const matchingStructuredInput =
+    structuredInput &&
+    structuredInput.kind === selectedType &&
+    (
+      structuredInput.kind !== "chart" ||
+      structuredInput.draft.chartType === selectedChart
+    )
+      ? structuredInput
+      : null;
+
+  const structuredValid =
+    matchingStructuredInput !== null &&
+    buildStructuredContentCreateRequestV2({
+      menuId,
+      position,
+      input: matchingStructuredInput,
+    }).ok;
+
+  const saveStructured = async () => {
+    if (
+      !STRUCTURED_CONTENT_WRITES_ENABLED ||
+      !matchingStructuredInput ||
+      !structuredValid ||
+      busyRef.current ||
+      saving ||
+      saveLocked ||
+      operation.blocked ||
+      !selectionOpen ||
+      !structuredEditorSelected
+    ) {
+      return;
+    }
+
+    const active = operation.start("create");
+
+    if (!active) return;
+
+    busyRef.current = true;
+    setSaving(true);
+    setMessage("");
+    setMessageId(null);
+
+    let createdId: number | null = null;
+    let verified = false;
+
+    try {
+      createdId =
+        await createBackendStructuredContentV2({
+          menuId,
+          position,
+          input: matchingStructuredInput,
+          getState,
+          isCurrent: active.isCurrent,
+          onWriteStarted: active.onWriteStarted,
+        });
+
+      if (!active.isCurrent()) return;
+
+      verified = true;
+
+      resetSelection();
+
+      setMessageId(createdId);
+      setMessage("backendContent.structuredSave.created");
+
+      try {
+        await onSaved();
+      } catch {
+        if (active.isCurrent()) {
+          setMessage(
+            "backendContent.structuredSave.reloadFailed",
+          );
+        }
+      }
+    } catch (error) {
+      if (active.isCurrent()) {
+        const attempted =
+          active.hasStartedWriting() ||
+          (
+            error instanceof StructuredCreateErrorV2 &&
+            error.writeAttempted
+          );
+
+        setSaveLocked(attempted);
+        setMessageId(createdId);
+
+        if (attempted) {
+          setMessage("backendContent.createUncertain");
+        } else if (
+          error instanceof StructuredCreateErrorV2
+        ) {
+          setMessage(
+            `backendContent.structuredSave.errors.${error.code}`,
+          );
+        } else {
+          setMessage(
+            "backendContent.structuredSave.errors.requestFailed",
+          );
+        }
+      }
+    } finally {
+      active.finish(verified);
+      busyRef.current = false;
+
+      if (operation.isMounted()) {
+        setSaving(false);
+      }
+    }
   };
 
   const save = async () => {
@@ -303,7 +504,12 @@ export function BackendNewTextDraftV2({
                         }
                         disabled={operation.blocked}
                         onPress={() => {
-                          if (!operation.blocked) {
+                          if (
+                            !operation.blocked &&
+                            !busyRef.current &&
+                            selectedChart !== type
+                          ) {
+                            setStructuredInput(null);
                             setSelectedChart(type);
                           }
                         }}
@@ -329,7 +535,8 @@ export function BackendNewTextDraftV2({
                     key={selectedChart}
                     chartType={selectedChart}
                     menuId={menuId}
-                    disabled={operation.blocked}
+                    disabled={operation.blocked || saving}
+                    onSaveDraftChange={handleChartDraft}
                   />
                 )}
 
@@ -337,7 +544,8 @@ export function BackendNewTextDraftV2({
                   <BackendTableDraftV2
                     key={`table-${menuId}`}
                     menuId={menuId}
-                    disabled={operation.blocked}
+                    disabled={operation.blocked || saving}
+                    onSaveDraftChange={handleTableDraft}
                   />
                 )}
 
@@ -345,7 +553,8 @@ export function BackendNewTextDraftV2({
                   <BackendImageDraftV2
                     key={`image-${menuId}`}
                     menuId={menuId}
-                    disabled={operation.blocked}
+                    disabled={operation.blocked || saving}
+                    onSaveDraftChange={handleImageDraft}
                   />
                 )}
 
@@ -353,15 +562,53 @@ export function BackendNewTextDraftV2({
                   <BackendPropertiesDraftV2
                     key={`properties-${menuId}`}
                     menuId={menuId}
-                    disabled={operation.blocked}
+                    disabled={operation.blocked || saving}
+                    onSaveDraftChange={handlePropertiesDraft}
                   />
+                )}
+
+                {structuredEditorSelected && (
+                  <View style={{ gap: 8 }}>
+                    <ActionButton
+                      label={
+                        saving
+                          ? t("backendContent.savingOnline")
+                          : t("backendContent.saveOnline")
+                      }
+                      disabled={
+                        !STRUCTURED_CONTENT_WRITES_ENABLED ||
+                        !structuredValid ||
+                        operation.blocked ||
+                        saving ||
+                        saveLocked
+                      }
+                      onPress={() => void saveStructured()}
+                    />
+
+                    {!STRUCTURED_CONTENT_WRITES_ENABLED && (
+                      <ThemedText>
+                        {t("backendContent.structuredSave.disabled")}
+                      </ThemedText>
+                    )}
+
+                    {STRUCTURED_CONTENT_WRITES_ENABLED &&
+                      !structuredValid &&
+                      !saving && (
+                        <ThemedText>
+                          {t("backendContent.structuredSave.invalid")}
+                        </ThemedText>
+                    )}
+                  </View>
                 )}
 
                 {selectedType !== null && (
                   <ActionButton
+                    disabled={saving}
                     label={t("backendContent.contentSelection.back")}
                     variant="secondary"
                     onPress={() => {
+                      if (busyRef.current) return;
+                      setStructuredInput(null);
                       setSelectedType(null);
                       setSelectedChart(null);
                     }}
@@ -371,7 +618,12 @@ export function BackendNewTextDraftV2({
                 <ActionButton
                   label={t("backendContent.contentSelection.cancel")}
                   variant="secondary"
-                  onPress={resetSelection}
+                  disabled={saving}
+                  onPress={() => {
+                    if (!busyRef.current) {
+                      resetSelection();
+                    }
+                  }}
                 />
               </View>
             )}

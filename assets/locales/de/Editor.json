@@ -33,6 +33,27 @@
     "close": "Schließen"
   },
   "backendContent": {
+    "structuredSave": {
+      "disabled": "Die Backend-Speicherung ist noch nicht freigegeben.",
+      "invalid": "Bitte zuerst alle Eingaben vervollst\u00e4ndigen.",
+      "created": "Inhalt #{{id}} wurde gespeichert.",
+      "reloadFailed": "Inhalt #{{id}} wurde gespeichert, konnte aber nicht neu geladen werden.",
+      "errors": {
+        "writesDisabled": "Die Backend-Speicherung ist deaktiviert.",
+        "invalidDraft": "Der Inhaltsentwurf ist ung\u00fcltig.",
+        "notAuthorized": "Keine best\u00e4tigte Schreibberechtigung.",
+        "staleSession": "Die Sitzung wurde ge\u00e4ndert.",
+        "menuConflict": "Der Men\u00fcinhalt wurde ge\u00e4ndert. Bitte neu laden.",
+        "invalidResponse": "Der Server hat eine ung\u00fcltige Antwort geliefert.",
+        "verificationFailed": "Der gespeicherte Inhalt konnte nicht best\u00e4tigt werden.",
+        "requestFailed": "Die Speicheranfrage ist fehlgeschlagen."
+      }
+    },
+    "selectChart": "Diagramm {{id}} ausw\u00e4hlen",
+    "chartContent": "Diagramm {{id}}",
+    "editSelectedChart": "Ausgew\u00e4hltes Diagramm bearbeiten",
+    "existingChartPreview": "Lokale Diagrammvorschau - nicht gespeichert",
+    "chartImportUnsupported": "Diese Diagrammkonfiguration kann noch nicht bearbeitet werden.",
     "propertiesDraft": {
       "title": "Eigenschaften konfigurieren",
       "localHint": "Lokaler Entwurf mit Beispieldaten. Beim Verlassen der Auswahl wird der Entwurf verworfen.",
@@ -93,6 +114,8 @@
     "structuredDraftPreview": "Lokaler Inhaltsentwurf - nicht gespeichert",
     "structuredDraftInvalid": "Die Vorschau ist erst nach Eingabe g\u00fcltiger Daten verf\u00fcgbar.",
     "chartDraft": {
+      "existingTitle": "Vorhandenes Diagramm bearbeiten",
+      "existingHint": "Lokale Bearbeitung. Das urspr\u00fcngliche Diagramm bleibt unver\u00e4ndert.",
       "previewWorkspace": "Die Live-Vorschau befindet sich in der Arbeitsfl\u00e4che.",
       "title": "Diagramm konfigurieren",
       "localHint": "Lokaler Entwurf mit Beispieldaten. Beim Wechsel des Diagrammtyps oder beim Verlassen der Auswahl wird der Entwurf verworfen.",

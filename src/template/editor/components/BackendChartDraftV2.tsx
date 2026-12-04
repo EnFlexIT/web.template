@@ -19,33 +19,97 @@ import {
   type ChartDraftXType,
 } from "../adapters/buildChartDraftV2";
 
-interface Props {
-  chartType: ChartDraftType;
+type ChartPreviewContent =
+  ReturnType<typeof buildChartDraftV2>;
+
+type Props = {
   menuId: number;
   disabled?: boolean;
-}
+  onSaveDraftChange?: (
+    draft: ChartDraft | null,
+  ) => void;
+} & (
+  | {
+      chartType: ChartDraftType;
+      initialDraft?: never;
+      onExistingPreviewChange?: never;
+    }
+  | {
+      chartType: ChartDraftType;
+      initialDraft: ChartDraft;
+      onExistingPreviewChange: (
+        content: ChartPreviewContent,
+      ) => void;
+    }
+);
 
 export function BackendChartDraftV2({
   chartType,
   menuId,
   disabled = false,
+  initialDraft,
+  onExistingPreviewChange,
+  onSaveDraftChange,
 }: Props) {
   const { t } = useTranslation(["Editor"]);
   const { theme } = useUnistyles();
   const { setLiveStructuredDraft } = useBackendLiveContent();
 
-  const [draft, setDraft] = useState<ChartDraft>(
-    () => createChartDraftV2(chartType),
-  );
+  const existingMode = initialDraft !== undefined;
 
-  const nextId = useRef(4);
+  const [draft, setDraft] = useState<ChartDraft>(() => {
+    if (!initialDraft) {
+      return createChartDraftV2(chartType);
+    }
+
+    return {
+      ...initialDraft,
+      points: initialDraft.points.map(point => ({
+        ...point,
+      })),
+    };
+  });
+
+  const nextId = useRef(
+    Math.max(
+      0,
+      ...draft.points.map(point => point.id),
+    ) + 1,
+  );
 
   const content = useMemo(
     () => buildChartDraftV2(draft),
     [draft],
   );
 
+  // Forward validated local drafts to the owning editor.
+  // This callback never performs persistence.
   useEffect(() => {
+    onSaveDraftChange?.(
+      disabled || !content ? null : draft,
+    );
+  }, [
+    disabled,
+    content,
+    draft,
+    onSaveDraftChange,
+  ]);
+
+  useEffect(() => {
+    return () => {
+      onSaveDraftChange?.(null);
+    };
+  }, [menuId, onSaveDraftChange]);
+
+  useEffect(() => {
+    if (existingMode) {
+      onExistingPreviewChange?.(
+        disabled ? null : content,
+      );
+
+      return;
+    }
+
     if (!disabled) {
       setLiveStructuredDraft?.(menuId, {
         kind: "chart",
@@ -54,13 +118,28 @@ export function BackendChartDraftV2({
     } else {
       setLiveStructuredDraft?.(menuId, null);
     }
-  }, [menuId, content, disabled, setLiveStructuredDraft]);
+  }, [
+    menuId,
+    content,
+    disabled,
+    existingMode,
+    onExistingPreviewChange,
+    setLiveStructuredDraft,
+  ]);
 
   useEffect(() => {
     return () => {
-      setLiveStructuredDraft?.(menuId, null);
+      // The parent owns the existing element preview lifecycle.
+      if (!existingMode) {
+        setLiveStructuredDraft?.(menuId, null);
+      }
     };
-  }, [menuId, setLiveStructuredDraft]);
+  }, [
+    menuId,
+    existingMode,
+    onExistingPreviewChange,
+    setLiveStructuredDraft,
+  ]);
 
   const tr = (key: string) =>
     t(`backendContent.chartDraft.${key}`);
@@ -185,10 +264,12 @@ export function BackendChartDraftV2({
         fontSize: 17,
         fontWeight: "600",
       }}>
-        {tr("title")}
+        {tr(existingMode ? "existingTitle" : "title")}
       </ThemedText>
 
-      <ThemedText>{tr("localHint")}</ThemedText>
+      <ThemedText>
+        {tr(existingMode ? "existingHint" : "localHint")}
+      </ThemedText>
 
       {field(
         tr("chartTitle"),
@@ -331,7 +412,7 @@ export function BackendChartDraftV2({
       )}
 
       {content && (
-        setLiveStructuredDraft ? (
+        (existingMode || setLiveStructuredDraft) ? (
           <ThemedText>{tr("previewWorkspace")}</ThemedText>
         ) : (
           <BackendDisplayContentV2 content={content} />

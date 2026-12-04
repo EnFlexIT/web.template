@@ -47,8 +47,22 @@ jest.mock("../src/template/editor/components/ContentTextBlockEditor", () => {
 jest.mock("../src/template/components/design-system/ui-elements/ActionButton", () => {
   const React = require("react");
   const { Pressable, Text } = require("react-native");
-  return { ActionButton: ({ label, onPress }: any) =>
-    React.createElement(Pressable, { onPress }, React.createElement(Text, null, label)),
+  return {
+    ActionButton: ({
+      label,
+      onPress,
+      disabled = false,
+    }: any) =>
+      React.createElement(
+        Pressable,
+        {
+          onPress: disabled ? undefined : onPress,
+          disabled,
+          accessibilityRole: "button",
+          accessibilityState: { disabled },
+        },
+        React.createElement(Text, null, label),
+      ),
   };
 });
 
@@ -196,7 +210,18 @@ describe("Backend content type selection V2", () => {
       screen.getByText(`Ausgew\u00e4hlt: ${label}`),
     ).toBeTruthy();
 
-    expect(screen.queryByText("Speichern")).toBeNull();
+    expect(
+      screen.getByRole("button", {
+        name: "Speichern",
+        disabled: true,
+      }),
+    ).toBeTruthy();
+
+    expect(
+      screen.getByText(
+        "Die Backend-Speicherung ist noch nicht freigegeben.",
+      ),
+    ).toBeTruthy();
   });
 
   it.each([
@@ -210,7 +235,18 @@ describe("Backend content type selection V2", () => {
       screen.getByTestId("backend-properties-draft"),
     ).toBeTruthy();
 
-    expect(screen.queryByText("Speichern")).toBeNull();
+    expect(
+      screen.getByRole("button", {
+        name: "Speichern",
+        disabled: true,
+      }),
+    ).toBeTruthy();
+
+    expect(
+      screen.getByText(
+        "Die Backend-Speicherung ist noch nicht freigegeben.",
+      ),
+    ).toBeTruthy();
   });
 
   it("supports back navigation and cancellation", () => {
@@ -315,7 +351,18 @@ describe("Integrated chart draft V2", () => {
         .props.children,
     ).toContain("Solar energy");
 
-    expect(screen.queryByText("Speichern")).toBeNull();
+    expect(
+      screen.getByRole("button", {
+        name: "Speichern",
+        disabled: true,
+      }),
+    ).toBeTruthy();
+
+    expect(
+      screen.getByText(
+        "Die Backend-Speicherung ist noch nicht freigegeben.",
+      ),
+    ).toBeTruthy();
   });
 
   it("rejects invalid numeric input", () => {
@@ -440,7 +487,18 @@ describe("Integrated table draft V2", () => {
         .props.value,
     ).toBe("A");
 
-    expect(screen.queryByText("Speichern")).toBeNull();
+    expect(
+      screen.getByRole("button", {
+        name: "Speichern",
+        disabled: true,
+      }),
+    ).toBeTruthy();
+
+    expect(
+      screen.getByText(
+        "Die Backend-Speicherung ist noch nicht freigegeben.",
+      ),
+    ).toBeTruthy();
   });
 
   it("updates typed table values in the preview", () => {
@@ -582,7 +640,18 @@ describe("Integrated image draft V2", () => {
       screen.getByText("Bild ausw\u00e4hlen"),
     ).toBeTruthy();
 
-    expect(screen.queryByText("Speichern")).toBeNull();
+    expect(
+      screen.getByRole("button", {
+        name: "Speichern",
+        disabled: true,
+      }),
+    ).toBeTruthy();
+
+    expect(
+      screen.getByText(
+        "Die Backend-Speicherung ist noch nicht freigegeben.",
+      ),
+    ).toBeTruthy();
   });
 
   it("supports cancellation of the image draft", () => {
@@ -654,7 +723,18 @@ describe("Integrated properties draft V2", () => {
         .props.value,
     ).toBe("System");
 
-    expect(screen.queryByText("Speichern")).toBeNull();
+    expect(
+      screen.getByRole("button", {
+        name: "Speichern",
+        disabled: true,
+      }),
+    ).toBeTruthy();
+
+    expect(
+      screen.getByText(
+        "Die Backend-Speicherung ist noch nicht freigegeben.",
+      ),
+    ).toBeTruthy();
   });
 
   it("updates property values in the preview", () => {

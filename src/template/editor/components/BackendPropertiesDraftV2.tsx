@@ -34,11 +34,15 @@ import {
 interface Props {
   menuId: number;
   disabled?: boolean;
+  onSaveDraftChange?: (
+    draft: PropertiesDraft | null,
+  ) => void;
 }
 
 export function BackendPropertiesDraftV2({
   menuId,
   disabled = false,
+  onSaveDraftChange,
 }: Props) {
   const { t } = useTranslation(["Editor"]);
   const { theme } = useUnistyles();
@@ -56,6 +60,25 @@ export function BackendPropertiesDraftV2({
     () => buildPropertiesDraftV2(draft),
     [draft],
   );
+
+  // Forward validated local drafts to the owning editor.
+  // This callback never performs persistence.
+  useEffect(() => {
+    onSaveDraftChange?.(
+      disabled || !content ? null : draft,
+    );
+  }, [
+    disabled,
+    content,
+    draft,
+    onSaveDraftChange,
+  ]);
+
+  useEffect(() => {
+    return () => {
+      onSaveDraftChange?.(null);
+    };
+  }, [menuId, onSaveDraftChange]);
 
   useEffect(() => {
     setLiveStructuredDraft?.(

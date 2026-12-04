@@ -27,6 +27,9 @@ import {
 interface Props {
   menuId: number;
   disabled?: boolean;
+  onSaveDraftChange?: (
+    draft: ImageDraft | null,
+  ) => void;
 }
 
 type ImageError =
@@ -76,6 +79,7 @@ function readImageFile(
 export function BackendImageDraftV2({
   menuId,
   disabled = false,
+  onSaveDraftChange,
 }: Props) {
   const { t, i18n } = useTranslation(["Editor"]);
   const { theme } = useUnistyles();
@@ -121,6 +125,25 @@ export function BackendImageDraftV2({
     () => draft ? buildImageDraftV2(draft) : null,
     [draft],
   );
+
+  // Forward validated local drafts to the owning editor.
+  // This callback never performs persistence.
+  useEffect(() => {
+    onSaveDraftChange?.(
+      disabled || !content ? null : draft,
+    );
+  }, [
+    disabled,
+    content,
+    draft,
+    onSaveDraftChange,
+  ]);
+
+  useEffect(() => {
+    return () => {
+      onSaveDraftChange?.(null);
+    };
+  }, [menuId, onSaveDraftChange]);
 
   useEffect(() => {
     setLiveStructuredDraft?.(
