@@ -878,3 +878,171 @@ describe("Integrated properties draft V2", () => {
     ).toBeNull();
   });
 });
+
+
+describe("Local PieChart persistence availability V2", () => {
+  function openLocalChart(
+    label = "Kreisdiagramm",
+    server = "http://localhost:8080",
+    menuId = 10003,
+  ) {
+    render(
+      <BackendNewTextDraftV2
+        enableContentSelection
+        menuId={menuId}
+        position={6}
+        getState={() => ({
+          api: {
+            ip: server,
+          },
+        } as any)}
+        onSaved={async () => {}}
+      />,
+    );
+
+    fireEvent.press(
+      screen.getByText("Neuen Inhalt hinzuf\u00fcgen"),
+    );
+
+    fireEvent.press(screen.getByText("Diagramm"));
+    fireEvent.press(screen.getByText(label));
+  }
+
+  it("enables save for a valid local PieChart", () => {
+    openLocalChart();
+
+    expect(
+      screen.getByRole("button", {
+        name: "Speichern",
+        disabled: false,
+      }),
+    ).toBeTruthy();
+
+    expect(
+      screen.queryByText(
+        "Die Backend-Speicherung ist noch nicht freigegeben.",
+      ),
+    ).toBeNull();
+  });
+
+  it("disables save for invalid values and enables it after correction", () => {
+    openLocalChart();
+
+    fireEvent.changeText(
+      screen.getByTestId("chart-draft-y-1"),
+      "invalid",
+    );
+
+    expect(
+      screen.getByRole("button", {
+        name: "Speichern",
+        disabled: true,
+      }),
+    ).toBeTruthy();
+
+    fireEvent.changeText(
+      screen.getByTestId("chart-draft-y-1"),
+      "100",
+    );
+
+    expect(
+      screen.getByRole("button", {
+        name: "Speichern",
+        disabled: false,
+      }),
+    ).toBeTruthy();
+  });
+
+  it.each([
+    "Balkendiagramm",
+    "Liniendiagramm",
+    "Zeitreihendiagramm",
+    "Streudiagramm",
+  ])("keeps local %s writes disabled", label => {
+    openLocalChart(label);
+
+    expect(
+      screen.getByRole("button", {
+        name: "Speichern",
+        disabled: true,
+      }),
+    ).toBeTruthy();
+  });
+
+  it("rejects a remote server", () => {
+    openLocalChart(
+      "Kreisdiagramm",
+      "https://example.com",
+    );
+
+    expect(
+      screen.getByRole("button", {
+        name: "Speichern",
+        disabled: true,
+      }),
+    ).toBeTruthy();
+  });
+
+  it("rejects other menus", () => {
+    openLocalChart(
+      "Kreisdiagramm",
+      "http://localhost:8080",
+      10211,
+    );
+
+    expect(
+      screen.getByRole("button", {
+        name: "Speichern",
+        disabled: true,
+      }),
+    ).toBeTruthy();
+  });
+
+  it("preserves local save availability across language changes", async () => {
+    openLocalChart();
+
+    try {
+      await contentI18nAct(async () => {
+        await contentTestI18n.changeLanguage("en");
+      });
+
+      expect(
+        screen.getByRole("button", {
+          name: "Save",
+          disabled: false,
+        }),
+      ).toBeTruthy();
+    } finally {
+      await contentI18nAct(async () => {
+        await contentTestI18n.changeLanguage("de");
+      });
+    }
+
+    expect(
+      screen.getByRole("button", {
+        name: "Speichern",
+        disabled: false,
+      }),
+    ).toBeTruthy();
+  });
+
+  it("allows a new local chart after cancellation", () => {
+    openLocalChart();
+
+    fireEvent.press(screen.getByText("Abbrechen"));
+
+    fireEvent.press(
+      screen.getByText("Neuen Inhalt hinzuf\u00fcgen"),
+    );
+
+    fireEvent.press(screen.getByText("Diagramm"));
+    fireEvent.press(screen.getByText("Kreisdiagramm"));
+
+    expect(
+      screen.getByRole("button", {
+        name: "Speichern",
+        disabled: false,
+      }),
+    ).toBeTruthy();
+  });
+});

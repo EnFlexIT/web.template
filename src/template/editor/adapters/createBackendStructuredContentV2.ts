@@ -21,7 +21,26 @@ import {
 } from "./loadBackendMenuContentFromStore";
 
 // Keep disabled until the backend contract is verified.
+import {
+  canTestStructuredWriteV2,
+} from "./structuredContentWritePolicyV2";
+
+// General production rollout remains disabled.
 export const STRUCTURED_CONTENT_WRITES_ENABLED = false;
+
+export function canCreateStructuredContentLocallyV2(
+  menuId: number,
+  server: unknown,
+  chartType: unknown,
+): boolean {
+  return canTestStructuredWriteV2({
+    development: __DEV__,
+    server,
+    menuId,
+    contentType: "SiteContentChart",
+    chartType,
+  });
+}
 
 export interface StructuredMenuEntryV2 {
   backendContentId: number;
@@ -304,7 +323,12 @@ export async function createBackendStructuredContentV2({
   isCurrent,
   onWriteStarted,
 }: CreateBackendStructuredParamsV2): Promise<number> {
-  if (!STRUCTURED_CONTENT_WRITES_ENABLED) {
+  if (
+    !__DEV__ ||
+    menuId !== 10003 ||
+    input.kind !== "chart" ||
+    input.draft.chartType !== "PieChart"
+  ) {
     throw new StructuredCreateErrorV2(
       "writesDisabled",
       false,
@@ -312,6 +336,19 @@ export async function createBackendStructuredContentV2({
   }
 
   const initialState = getState();
+
+  if (
+    !canCreateStructuredContentLocallyV2(
+      menuId,
+      initialState.api.ip,
+      input.draft.chartType,
+    )
+  ) {
+    throw new StructuredCreateErrorV2(
+      "writesDisabled",
+      false,
+    );
+  }
 
   const initial =
     selectBackendContentWriteContext(initialState);
@@ -327,6 +364,12 @@ export async function createBackendStructuredContentV2({
 
     return (
       isCurrent() &&
+      input.kind === "chart" &&
+      canCreateStructuredContentLocallyV2(
+        menuId,
+        current.server,
+        input.draft.chartType,
+      ) &&
       current.isLoggedIn &&
       current.canEdit &&
       !current.isLoggingOut &&

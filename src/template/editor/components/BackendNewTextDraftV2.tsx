@@ -7,7 +7,7 @@ import { createBackendTextFromStoreV2 } from "../adapters/createBackendTextFromS
 import {
   createBackendStructuredContentV2,
   StructuredCreateErrorV2,
-  STRUCTURED_CONTENT_WRITES_ENABLED,
+  canCreateStructuredContentLocallyV2,
 } from "../adapters/createBackendStructuredContentV2";
 
 import type {
@@ -227,6 +227,14 @@ export function BackendNewTextDraftV2({
       ? structuredInput
       : null;
 
+  const structuredWriteAvailable =
+    selectedType === "chart" &&
+    canCreateStructuredContentLocallyV2(
+      menuId,
+      getState().api?.ip,
+      selectedChart,
+    );
+
   const structuredValid =
     matchingStructuredInput !== null &&
     buildStructuredContentCreateRequestV2({
@@ -237,7 +245,7 @@ export function BackendNewTextDraftV2({
 
   const saveStructured = async () => {
     if (
-      !STRUCTURED_CONTENT_WRITES_ENABLED ||
+      !structuredWriteAvailable ||
       !matchingStructuredInput ||
       !structuredValid ||
       busyRef.current ||
@@ -426,6 +434,12 @@ export function BackendNewTextDraftV2({
                 label={t("backendContent.contentSelection.add")}
                 disabled={operation.blocked}
                 onPress={() => {
+                  if (busyRef.current || operation.blocked) return;
+
+                  setStructuredInput(null);
+                  setSaveLocked(false);
+                  setMessage("");
+                  setMessageId(null);
                   setSelectedType(null);
                   setSelectedChart(null);
                   setSelectionOpen(true);
@@ -536,6 +550,8 @@ export function BackendNewTextDraftV2({
                     chartType={selectedChart}
                     menuId={menuId}
                     disabled={operation.blocked || saving}
+                    saving={saving}
+                    saveAvailable={structuredWriteAvailable}
                     onSaveDraftChange={handleChartDraft}
                   />
                 )}
@@ -576,7 +592,7 @@ export function BackendNewTextDraftV2({
                           : t("backendContent.saveOnline")
                       }
                       disabled={
-                        !STRUCTURED_CONTENT_WRITES_ENABLED ||
+                        !structuredWriteAvailable ||
                         !structuredValid ||
                         operation.blocked ||
                         saving ||
@@ -585,13 +601,13 @@ export function BackendNewTextDraftV2({
                       onPress={() => void saveStructured()}
                     />
 
-                    {!STRUCTURED_CONTENT_WRITES_ENABLED && (
+                    {!structuredWriteAvailable && (
                       <ThemedText>
                         {t("backendContent.structuredSave.disabled")}
                       </ThemedText>
                     )}
 
-                    {STRUCTURED_CONTENT_WRITES_ENABLED &&
+                    {structuredWriteAvailable &&
                       !structuredValid &&
                       !saving && (
                         <ThemedText>

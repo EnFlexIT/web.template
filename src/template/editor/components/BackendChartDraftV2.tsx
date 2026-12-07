@@ -25,6 +25,8 @@ type ChartPreviewContent =
 type Props = {
   menuId: number;
   disabled?: boolean;
+  saving?: boolean;
+  saveAvailable?: boolean;
   onSaveDraftChange?: (
     draft: ChartDraft | null,
   ) => void;
@@ -47,6 +49,8 @@ export function BackendChartDraftV2({
   chartType,
   menuId,
   disabled = false,
+  saving = false,
+  saveAvailable = false,
   initialDraft,
   onExistingPreviewChange,
   onSaveDraftChange,
@@ -86,10 +90,11 @@ export function BackendChartDraftV2({
   // This callback never performs persistence.
   useEffect(() => {
     onSaveDraftChange?.(
-      disabled || !content ? null : draft,
+      (disabled && !saving) || !content ? null : draft,
     );
   }, [
     disabled,
+    saving,
     content,
     draft,
     onSaveDraftChange,
@@ -104,13 +109,13 @@ export function BackendChartDraftV2({
   useEffect(() => {
     if (existingMode) {
       onExistingPreviewChange?.(
-        disabled ? null : content,
+        disabled && !saving ? null : content,
       );
 
       return;
     }
 
-    if (!disabled) {
+    if (!disabled || saving) {
       setLiveStructuredDraft?.(menuId, {
         kind: "chart",
         content,
@@ -122,6 +127,7 @@ export function BackendChartDraftV2({
     menuId,
     content,
     disabled,
+    saving,
     existingMode,
     onExistingPreviewChange,
     setLiveStructuredDraft,
@@ -419,7 +425,9 @@ export function BackendChartDraftV2({
         )
       )}
 
-      <ThemedText>{tr("saveUnavailable")}</ThemedText>
+      {!saveAvailable && (
+        <ThemedText>{tr("saveUnavailable")}</ThemedText>
+      )}
     </View>
   );
 }

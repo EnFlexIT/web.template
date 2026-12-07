@@ -77,7 +77,7 @@ import {
 import {
   saveBackendChartWithConflictCheckV2,
   ChartUpdateErrorV2,
-  STRUCTURED_CONTENT_UPDATES_ENABLED,
+  canUpdateStructuredChartLocallyV2,
 } from "../adapters/saveBackendChartWithConflictCheckV2";
 
 import {
@@ -372,7 +372,11 @@ export function BackendMenuContentScreenV2({
     canMove &&
     ready &&
     !loading &&
-    (!operationBlocked || chartSaving) &&
+    (
+      !operationBlocked ||
+      chartSaving ||
+      chartSaveBusyRef.current
+    ) &&
     existingChartEdit?.scopeKey === scopeKey &&
     existingChartEdit.elementId === selectedBlockId &&
     blocks.some(block =>
@@ -461,6 +465,14 @@ export function BackendMenuContentScreenV2({
     [existingChartEdit],
   );
 
+  const existingUpdateAvailable =
+    activeExistingChart !== null &&
+    canUpdateStructuredChartLocallyV2(
+      menuId,
+      getState().api?.ip,
+      activeExistingChart.draft.chartType,
+    );
+
   const existingUpdateValid =
     activeExistingChart !== null &&
     existingSaveDraft !== null &&
@@ -475,7 +487,7 @@ export function BackendMenuContentScreenV2({
     const draft = existingSaveDraft;
 
     if (
-      !STRUCTURED_CONTENT_UPDATES_ENABLED ||
+      !existingUpdateAvailable ||
       !session ||
       !draft ||
       !existingUpdateValid ||
@@ -505,6 +517,7 @@ export function BackendMenuContentScreenV2({
 
     try {
       await saveBackendChartWithConflictCheckV2({
+        menuId,
         elementId: session.elementId,
         original: session.original,
         draft,
@@ -533,6 +546,14 @@ export function BackendMenuContentScreenV2({
           setChartSaveMessage(
             "backendContent.chartUpdate.reloadFailed",
           );
+        }
+      } finally {
+        if (
+          active.isCurrent() &&
+          screenMountedRef.current &&
+          currentMoveScopeRef.current === session.scopeKey
+        ) {
+          requestRefresh(menuId);
         }
       }
     } catch (error) {
@@ -1409,6 +1430,8 @@ export function BackendMenuContentScreenV2({
               menuId={menuId}
               disabled={operationBlocked || chartSaving}
               onExistingPreviewChange={publishExistingChart}
+              saving={chartSaving}
+              saveAvailable={existingUpdateAvailable}
               onSaveDraftChange={receiveExistingSaveDraft}
             />
 
@@ -1419,7 +1442,7 @@ export function BackendMenuContentScreenV2({
                   : t("backendContent.saveOnline")
               }
               disabled={
-                !STRUCTURED_CONTENT_UPDATES_ENABLED ||
+                !existingUpdateAvailable ||
                 !existingUpdateValid ||
                 chartOperation.blocked ||
                 chartSaving ||
@@ -1428,13 +1451,13 @@ export function BackendMenuContentScreenV2({
               onPress={() => void saveExistingChart()}
             />
 
-            {!STRUCTURED_CONTENT_UPDATES_ENABLED && (
+            {!existingUpdateAvailable && (
               <ThemedText>
                 {t("backendContent.structuredSave.disabled")}
               </ThemedText>
             )}
 
-            {STRUCTURED_CONTENT_UPDATES_ENABLED &&
+            {existingUpdateAvailable &&
               !existingUpdateValid &&
               !chartSaving && (
                 <ThemedText>

@@ -17,7 +17,30 @@ import {
 } from "./updateBackendContentElementFromStore";
 
 // Requires verification against the real backend contract.
+import {
+  canTestStructuredWriteV2,
+} from "./structuredContentWritePolicyV2";
+
+import {
+  loadBackendMenuContentFromStore,
+} from "./loadBackendMenuContentFromStore";
+
+// General production rollout remains disabled.
 export const STRUCTURED_CONTENT_UPDATES_ENABLED = false;
+
+export function canUpdateStructuredChartLocallyV2(
+  menuId: number,
+  server: unknown,
+  chartType: unknown,
+): boolean {
+  return canTestStructuredWriteV2({
+    development: __DEV__,
+    server,
+    menuId,
+    contentType: "SiteContentChart",
+    chartType,
+  });
+}
 
 type ChartUpdateRequestV2 = {
   content: Record<string, unknown>;
@@ -269,6 +292,7 @@ export async function executeBackendChartUpdateV2({
 
 export interface SaveBackendChartParamsV2
   extends BackendChartUpdateParamsV2 {
+  menuId?: number;
   getState: () => TemplateRootState;
   isCurrent: () => boolean;
   onWriteStarted?: () => void;
@@ -280,6 +304,7 @@ export interface SaveBackendChartParamsV2
  * Remains disabled until backend PUT semantics are confirmed.
  */
 export async function saveBackendChartWithConflictCheckV2({
+  menuId,
   elementId,
   original,
   draft,
@@ -287,7 +312,11 @@ export async function saveBackendChartWithConflictCheckV2({
   isCurrent,
   onWriteStarted,
 }: SaveBackendChartParamsV2): Promise<void> {
-  if (!STRUCTURED_CONTENT_UPDATES_ENABLED) {
+  if (
+    !__DEV__ ||
+    menuId !== 10003 ||
+    draft.chartType !== "PieChart"
+  ) {
     throw new ChartUpdateErrorV2(
       "writesDisabled",
       false,
@@ -295,6 +324,19 @@ export async function saveBackendChartWithConflictCheckV2({
   }
 
   const initialState = getState();
+
+  if (
+    !canUpdateStructuredChartLocallyV2(
+      menuId,
+      initialState.api.ip,
+      draft.chartType,
+    )
+  ) {
+    throw new ChartUpdateErrorV2(
+      "writesDisabled",
+      false,
+    );
+  }
 
   const initial = {
     ...selectBackendContentWriteContext(initialState),
@@ -311,6 +353,11 @@ export async function saveBackendChartWithConflictCheckV2({
 
     return (
       isCurrent() &&
+      canUpdateStructuredChartLocallyV2(
+        menuId,
+        current.server,
+        draft.chartType,
+      ) &&
       current.isLoggedIn &&
       current.canEdit &&
       !current.isLoggingOut &&
@@ -324,6 +371,47 @@ export async function saveBackendChartWithConflictCheckV2({
       state.api.dynamic_content_api_v2.defaultApi === client
     );
   };
+
+  if (!canContinue()) {
+    throw new ChartUpdateErrorV2(
+      "notAuthorized",
+      false,
+    );
+  }
+
+  let entries: Awaited<
+    ReturnType<typeof loadBackendMenuContentFromStore>
+  >;
+
+  try {
+    entries = await loadBackendMenuContentFromStore({
+      menuId,
+      getState,
+    });
+  } catch {
+    throw new ChartUpdateErrorV2(
+      "requestFailed",
+      false,
+    );
+  }
+
+  if (!canContinue()) {
+    throw new ChartUpdateErrorV2(
+      "staleSession",
+      false,
+    );
+  }
+
+  if (
+    entries.filter(
+      entry => entry.backendContentId === elementId,
+    ).length !== 1
+  ) {
+    throw new ChartUpdateErrorV2(
+      "contentConflict",
+      false,
+    );
+  }
 
   return executeBackendChartUpdateV2({
     elementId,
