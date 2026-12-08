@@ -1,7 +1,7 @@
 /**
  * Temporary local acceptance policy.
  *
- * Only PieChart persistence is approved for local testing.
+ * PieChart and BarChart persistence are approved for local testing.
  * This policy does not replace backend authorization.
  */
 
@@ -24,7 +24,10 @@ export function canTestStructuredWriteV2({
     development !== true ||
     menuId !== 10003 ||
     contentType !== "SiteContentChart" ||
-    chartType !== "PieChart" ||
+    (
+      chartType !== "PieChart" &&
+      chartType !== "BarChart"
+    ) ||
     typeof server !== "string"
   ) {
     return false;

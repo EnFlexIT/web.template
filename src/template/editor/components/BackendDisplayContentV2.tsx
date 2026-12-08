@@ -129,6 +129,12 @@ export function BackendDisplayContentV2({
     const chartWidth = Math.min(width, 720);
     const colors = chartTheme.pie.colorScale;
 
+    // Rebuild the time-scale chart when its data changes.
+    const timeSeriesRenderKey =
+      model.chartType === "TimeSeriesChart"
+        ? JSON.stringify(model.series)
+        : undefined;
+
     return (
       <View
         testID={`backend-display-${model.chartType}`}
@@ -155,6 +161,7 @@ export function BackendDisplayContentV2({
             overflow: "hidden",
           }}>
             <VictoryChart
+              key={timeSeriesRenderKey}
               theme={chartTheme}
               width={chartWidth}
               height={260}

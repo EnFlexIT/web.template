@@ -327,7 +327,10 @@ export async function createBackendStructuredContentV2({
     !__DEV__ ||
     menuId !== 10003 ||
     input.kind !== "chart" ||
-    input.draft.chartType !== "PieChart"
+    (
+      input.draft.chartType !== "PieChart" &&
+      input.draft.chartType !== "BarChart"
+    )
   ) {
     throw new StructuredCreateErrorV2(
       "writesDisabled",
@@ -340,7 +343,7 @@ export async function createBackendStructuredContentV2({
   if (
     !canCreateStructuredContentLocallyV2(
       menuId,
-      initialState.api.ip,
+      initialState?.api?.ip,
       input.draft.chartType,
     )
   ) {
@@ -358,6 +361,10 @@ export async function createBackendStructuredContentV2({
 
   const isCurrentAndWritable = () => {
     const state = getState();
+
+    if (!state?.api) {
+      return false;
+    }
 
     const current =
       selectBackendContentWriteContext(state);

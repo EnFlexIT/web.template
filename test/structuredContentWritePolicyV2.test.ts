@@ -36,8 +36,30 @@ describe("Structured content local write policy V2", () => {
     ).toBe(false);
   });
 
+  it("allows local BarChart acceptance", () => {
+    expect(
+      canTestStructuredWriteV2({
+        ...allowed,
+        chartType: "BarChart",
+      }),
+    ).toBe(true);
+  });
+
   it.each([
-    "BarChart",
+    { development: false },
+    { server: "https://example.com" },
+    { menuId: 10211 },
+  ])("rejects BarChart outside local acceptance: %j", override => {
+    expect(
+      canTestStructuredWriteV2({
+        ...allowed,
+        chartType: "BarChart",
+        ...override,
+      }),
+    ).toBe(false);
+  });
+
+  it.each([
     "LineChart",
     "TimeSeriesChart",
     "ScatterPlot",

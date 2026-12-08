@@ -880,7 +880,7 @@ describe("Integrated properties draft V2", () => {
 });
 
 
-describe("Local PieChart persistence availability V2", () => {
+describe("Local PieChart and BarChart persistence availability V2", () => {
   function openLocalChart(
     label = "Kreisdiagramm",
     server = "http://localhost:8080",
@@ -953,8 +953,75 @@ describe("Local PieChart persistence availability V2", () => {
     ).toBeTruthy();
   });
 
+  it("enables save for a valid local BarChart", () => {
+    openLocalChart("Balkendiagramm");
+
+    expect(
+      screen.getByRole("button", {
+        name: "Speichern",
+        disabled: false,
+      }),
+    ).toBeTruthy();
+  });
+
+  it("rejects invalid BarChart values and accepts correction", () => {
+    openLocalChart("Balkendiagramm");
+
+    fireEvent.changeText(
+      screen.getByTestId("chart-draft-y-1"),
+      "invalid",
+    );
+
+    expect(
+      screen.getByRole("button", {
+        name: "Speichern",
+        disabled: true,
+      }),
+    ).toBeTruthy();
+
+    fireEvent.changeText(
+      screen.getByTestId("chart-draft-y-1"),
+      "450",
+    );
+
+    expect(
+      screen.getByRole("button", {
+        name: "Speichern",
+        disabled: false,
+      }),
+    ).toBeTruthy();
+  });
+
+  it("rejects BarChart writes on remote servers", () => {
+    openLocalChart(
+      "Balkendiagramm",
+      "https://example.com",
+    );
+
+    expect(
+      screen.getByRole("button", {
+        name: "Speichern",
+        disabled: true,
+      }),
+    ).toBeTruthy();
+  });
+
+  it("rejects BarChart writes in other menus", () => {
+    openLocalChart(
+      "Balkendiagramm",
+      "http://localhost:8080",
+      10211,
+    );
+
+    expect(
+      screen.getByRole("button", {
+        name: "Speichern",
+        disabled: true,
+      }),
+    ).toBeTruthy();
+  });
+
   it.each([
-    "Balkendiagramm",
     "Liniendiagramm",
     "Zeitreihendiagramm",
     "Streudiagramm",

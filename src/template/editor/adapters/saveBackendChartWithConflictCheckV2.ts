@@ -315,7 +315,10 @@ export async function saveBackendChartWithConflictCheckV2({
   if (
     !__DEV__ ||
     menuId !== 10003 ||
-    draft.chartType !== "PieChart"
+    (
+      draft.chartType !== "PieChart" &&
+      draft.chartType !== "BarChart"
+    )
   ) {
     throw new ChartUpdateErrorV2(
       "writesDisabled",

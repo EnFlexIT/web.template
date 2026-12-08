@@ -92,7 +92,7 @@ function setup(
 }
 
 describe("Structured content persistence V2", () => {
-  it("keeps live backend writes disabled", async () => {
+  it("rejects unapproved chart writes before accessing state", async () => {
     const getState = jest.fn();
 
     expect(STRUCTURED_CONTENT_WRITES_ENABLED)
@@ -101,6 +101,10 @@ describe("Structured content persistence V2", () => {
     await expect(
       createBackendStructuredContentV2({
         ...setup().params,
+        input: {
+          kind: "chart",
+          draft: createChartDraftV2("LineChart"),
+        },
         getState,
         isCurrent: () => true,
       }),
@@ -111,6 +115,33 @@ describe("Structured content persistence V2", () => {
 
     expect(getState).not.toHaveBeenCalled();
   });
+
+  it.each(["PieChart", "BarChart"] as const)(
+    "rejects %s writes when state is missing",
+    async chartType => {
+      const getState = jest.fn();
+      const onWriteStarted = jest.fn();
+
+      await expect(
+        createBackendStructuredContentV2({
+          ...setup().params,
+          input: {
+            kind: "chart",
+            draft: createChartDraftV2(chartType),
+          },
+          getState,
+          isCurrent: () => true,
+          onWriteStarted,
+        }),
+      ).rejects.toMatchObject({
+        code: "writesDisabled",
+        writeAttempted: false,
+      });
+
+      expect(getState).toHaveBeenCalledTimes(1);
+      expect(onWriteStarted).not.toHaveBeenCalled();
+    },
+  );
 
   it("creates and verifies a chart", async () => {
     const { client, params, onWriteStarted } = setup();
