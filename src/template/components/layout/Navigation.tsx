@@ -6,6 +6,7 @@ import React, {
 
 import {
   Pressable,
+  ScrollView,
   View,
 } from "react-native";
 
@@ -553,6 +554,33 @@ export function Navigation({
     navigation.menu.showIcons ===
     true;
 
+  // Presentation only: preserve the original menu tree,
+  // routes, permissions and relative backend menu order.
+  const isSettingsRoot = (root: MenuTree) =>
+    !isDynamicMenuItem(root.val) &&
+    root.val.caption === "settings";
+
+  const primaryRootMenus =
+    visibleRootMenus.filter(root => !isSettingsRoot(root));
+
+  const settingsRootMenus =
+    visibleRootMenus.filter(isSettingsRoot);
+
+  const renderRootMenu = (root: MenuTree) => (
+    <DrawerItem
+      key={root.val.menuID}
+      node={root}
+      expanded={expanded}
+      setExpanded={setExpanded}
+      pathById={pathById}
+      showIcons={showIcons}
+      localPreviewRoots={localPreviewRoots}
+      onLocalPagePress={onLocalPagePress}
+      onLocalCreate={undefined}
+      onLocalManage={undefined}
+    />
+  );
+
 
   return (
     <View
@@ -587,27 +615,32 @@ export function Navigation({
           </Text>
         </View>
 
-        <View
-          style={[
-            styles.innerContainer,
-            styles.menuContainer,
-          ]}
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={{ flexGrow: 1 }}
         >
-          {visibleRootMenus.map(root => (
-            <DrawerItem
-              key={root.val.menuID}
-              node={root}
-              expanded={expanded}
-              setExpanded={setExpanded}
-              pathById={pathById}
-              showIcons={showIcons}
-              localPreviewRoots={localPreviewRoots}
-              onLocalPagePress={onLocalPagePress}
-              onLocalCreate={undefined}
-              onLocalManage={undefined}
-            />
-          ))}
-        </View>
+          <View style={styles.primaryMenuSection}>
+            <View
+              style={[
+                styles.innerContainer,
+                styles.menuContainer,
+              ]}
+            >
+              {primaryRootMenus.map(renderRootMenu)}
+            </View>
+          </View>
+
+          {settingsRootMenus.length > 0 && (
+            <View
+              style={[
+                styles.innerContainer,
+                styles.settingsMenuSection,
+              ]}
+            >
+              {settingsRootMenus.map(renderRootMenu)}
+            </View>
+          )}
+        </ScrollView>
       </View>
 
       <BackendRootMenuCreateActionV2 />
@@ -726,6 +759,17 @@ const styles =
       menuContainer: {
         marginTop: 13,
         padding: 10,
+      },
+
+      primaryMenuSection: {
+        flexGrow: 0,
+        flexShrink: 0,
+      },
+
+      settingsMenuSection: {
+        paddingHorizontal: 10,
+        paddingBottom: 10,
+        paddingTop: 0,
       },
 
       toolboxContainer: {
