@@ -29,6 +29,7 @@ export interface BackendMenuCreateDialogV2Props {
   parentId: number | null;
   parentCaption: string;
   onClose: () => void;
+  restrictedOnly?: boolean;
   loading?: boolean;
   parentError?: string;
   availableRoles?: readonly string[];
@@ -44,6 +45,7 @@ export function BackendMenuCreateDialogV2({
   parentId,
   parentCaption,
   onClose,
+  restrictedOnly = false,
   loading = false,
   parentError = "",
   availableRoles = [],
@@ -114,6 +116,7 @@ export function BackendMenuCreateDialogV2({
     !validParent ||
     !validCaption ||
     !validRoles ||
+    (restrictedOnly && accessMode !== "restricted") ||
     parentError.length > 0 ||
     typeof onSubmit !== "function";
 
@@ -126,7 +129,7 @@ export function BackendMenuCreateDialogV2({
     mode: BackendMenuAccessMode,
   ) {
     if (actionLock.current || inputDisabled) return;
-    if (mode === accessMode) return;
+    if (mode === accessMode || (restrictedOnly && mode === "public")) return;
 
     setSelectedRoles([]);
     setAccessMode(mode);
@@ -287,7 +290,7 @@ export function BackendMenuCreateDialogV2({
             accessibilityRole="radiogroup"
             style={{ gap: 8 }}
           >
-            {(["restricted", "public"] as const).map(mode => {
+            {(["restricted", "public"] as const).filter(mode => !restrictedOnly || mode === "restricted").map(mode => {
               const checked = accessMode === mode;
 
               return (

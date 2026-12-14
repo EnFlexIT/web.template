@@ -47,6 +47,17 @@
         "search": "Keine Änderungen entsprechen der aktuellen Suche."
       },
       "templateTranslations": {
+        "0_0_16": {
+          "1": "Erstellen von Hauptmenüs und Untermenüs.",
+          "2": "Umbenennen bestehender Menüs.",
+          "3": "Ändern der Menüposition und Reihenfolge.",
+          "4": "Verschieben von Untermenüs innerhalb der Menüstruktur.",
+          "5": "Sicheres Löschen leerer Menüs.",
+          "6": "Schutz vor unbeabsichtigtem Löschen von Untermenüs und zugeordneten Inhalten.",
+          "7": "Verbesserte Validierung der Menüstruktur.",
+          "8": "Erweiterte Integration des Design Systems.",
+          "9": "Strukturelle Schreiboperationen sind derzeit für die lokale Entwicklungsumgebung freigegeben."
+        },
         "0_0_15": {
           "1": "Auswahl von fünf dynamischen Inhaltstypen.",
           "2": "Lokaler Diagrammeditor mit fünf Diagrammtypen.",

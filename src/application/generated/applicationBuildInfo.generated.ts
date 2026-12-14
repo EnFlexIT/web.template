@@ -6,13 +6,42 @@ export const applicationBuildInfo =
   "application": {},
   "template": {
     "packageName": "enflex.it-template",
-    "version": "0.0.14"
+    "version": "0.0.16"
   },
   "release": {
     "templateNotes": [
-      "Die Release Notes werden entsprechend der gewählten Anwendungssprache auf Deutsch oder Englisch angezeigt."
+      "Erstellen von Hauptmenüs und Untermenüs.",
+      "Umbenennen bestehender Menüs.",
+      "Ändern der Menüposition und Reihenfolge.",
+      "Verschieben von Untermenüs innerhalb der Menüstruktur.",
+      "Sicheres Löschen leerer Menüs.",
+      "Schutz vor unbeabsichtigtem Löschen von Untermenüs und zugeordneten Inhalten.",
+      "Verbesserte Validierung der Menüstruktur.",
+      "Erweiterte Integration des Design Systems.",
+      "Strukturelle Schreiboperationen sind derzeit für die lokale Entwicklungsumgebung freigegeben."
     ],
     "templateHistory": [
+      {
+        "version": "0.0.15",
+        "notes": [
+          "Auswahl von fünf dynamischen Inhaltstypen.",
+          "Lokaler Diagrammeditor mit fünf Diagrammtypen.",
+          "Lokaler Tabelleneditor mit typisierten Daten.",
+          "Lokaler Bildeditor mit Dateiauswahl und Drag & Drop.",
+          "Lokaler Editor für typisierte Eigenschaften.",
+          "Gemeinsame Live-Vorschau lokaler Inhaltsentwürfe.",
+          "Responsive Darstellung dynamischer Inhalte.",
+          "Verbesserte deutsche und englische Benutzeroberfläche.",
+          "Erweiterte Validierung und Isolation lokaler Entwürfe.",
+          "Backend-Speicherung neuer strukturierter Inhalte noch nicht verfügbar."
+        ]
+      },
+      {
+        "version": "0.0.14",
+        "notes": [
+          "Die Release Notes werden entsprechend der gewählten Anwendungssprache auf Deutsch oder Englisch angezeigt."
+        ]
+      },
       {
         "version": "0.0.13",
         "notes": [

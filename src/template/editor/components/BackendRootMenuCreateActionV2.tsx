@@ -22,8 +22,8 @@ import {
 } from "../adapters/updateBackendContentElementFromStore";
 
 import {
-  BackendMenuCreateDialogV2,
-} from "./BackendMenuCreateDialogV2";
+  BackendConnectedMenuCreateDialogV2,
+} from "./BackendConnectedMenuCreateDialogV2";
 
 import {
   selectAvailableGroupRoles,
@@ -85,7 +85,7 @@ export function BackendRootMenuCreateActionV2() {
         </Pressable>
       </View>
 
-      <BackendMenuCreateDialogV2
+      <BackendConnectedMenuCreateDialogV2
         visible={open}
         parentId={null}
         parentCaption=""

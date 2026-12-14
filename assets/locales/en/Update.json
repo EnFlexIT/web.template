@@ -47,6 +47,17 @@
         "search": "No changes match the current search."
       },
       "templateTranslations": {
+        "0_0_16": {
+          "1": "Create main menus and submenus.",
+          "2": "Rename existing menus.",
+          "3": "Change menu positions and ordering.",
+          "4": "Move submenus within the menu hierarchy.",
+          "5": "Safely delete empty menus.",
+          "6": "Protection against unintended deletion of submenus and assigned content.",
+          "7": "Improved menu structure validation.",
+          "8": "Enhanced Design System integration.",
+          "9": "Structural write operations are currently enabled for the local development environment."
+        },
         "0_0_15": {
           "1": "Selection of five dynamic content types.",
           "2": "Local chart editor with five chart types.",

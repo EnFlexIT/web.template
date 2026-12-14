@@ -1,3 +1,33 @@
+jest.mock(
+  "@/template/components/design-system/ui-elements/ActionButton",
+  () => {
+    const React = require("react");
+    const { Pressable, Text } = require("react-native");
+
+    return {
+      ActionButton: ({
+        label,
+        onPress,
+        disabled,
+        testID,
+      }: any) =>
+        React.createElement(
+          Pressable,
+          {
+            onPress: disabled ? undefined : onPress,
+            disabled,
+            testID,
+            accessibilityRole: "button",
+            accessibilityState: {
+              disabled: Boolean(disabled),
+            },
+          },
+          React.createElement(Text, null, label),
+        ),
+    };
+  },
+);
+
 import React from "react";
 import i18next from "i18next";
 

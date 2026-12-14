@@ -1,3 +1,7 @@
+import {
+  isLocalMenuCreateEnabledV2,
+} from "../adapters/localMenuCreatePolicyV2";
+
 import React, {
   useLayoutEffect,
   useRef,
@@ -8,8 +12,9 @@ import {
   canCreateBackendSubmenuV2,
   canMoveBackendMenuToParentV2,
 } from "../adapters/backendMenuPolicyV2";
-import { BackendMenuCreateDialogV2 } from "./BackendMenuCreateDialogV2";
+import { BackendConnectedMenuCreateDialogV2 } from "./BackendConnectedMenuCreateDialogV2";
 import { useTranslation } from "react-i18next";
+import { ActionButton } from "@/template/components/design-system/ui-elements/ActionButton";
 import {
   planBackendMenuDeletionV2,
   type BackendMenuDeletionPlan,
@@ -103,7 +108,7 @@ const EMPTY_CREATE_GROUP_ROLES: readonly string[] = [];
 
 // Enable only after the authorized full menu inventory
 // and backend structural operations have been verified.
-const STRUCTURAL_MENU_WRITES_ENABLED: boolean = false;
+
 
 export interface BackendMenuContextActionsV2Props {
   menuId: number;
@@ -192,6 +197,15 @@ function BackendMenuContextActionsScopedV2({
   const [deleteError, setDeleteError] = useState("");
   const [deletePlan, setDeletePlan] =
     useState<BackendMenuDeletionPlan | null>(null);
+
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const deleteActionLock = useRef(false);
+
+  const deleteSnapshot = useRef<{
+    context: ReturnType<typeof getRenameContext>;
+    parentId: number | null;
+    caption: string;
+  } | null>(null);
 
   const { t } = useTranslation(["Editor"]);
 
@@ -453,7 +467,91 @@ function BackendMenuContextActionsScopedV2({
     }
   }
 
+  function deleteText(
+    key: string,
+    de: string,
+    en: string,
+  ): string {
+    return t(key, {
+      defaultValue: String(language)
+        .toLowerCase()
+        .startsWith("de") ? de : en,
+    });
+  }
+
+  function requireDeleteSession(
+    before: ReturnType<typeof getRenameContext>,
+  ) {
+    const api =
+      getState().api?.dynamic_content_api_v2?.defaultApi;
+
+    if (
+      !canWriteLocalMenuStructure() ||
+      !isCurrentMoveSession(before) ||
+      !api ||
+      api !== before.client
+    ) {
+      throw new Error("Delete session is invalid");
+    }
+
+    return api;
+  }
+
+  async function readDeleteCandidate(
+    before: ReturnType<typeof getRenameContext>,
+  ) {
+    requireDeleteSession(before);
+
+    const items = await loadBackendMenusForEditorV2({
+      getState,
+    });
+
+    const api = requireDeleteSession(before);
+
+    const plan = planBackendMenuDeletionV2(items, menuId);
+    const selected = items.find(item => item.menuId === menuId);
+
+    if (!selected) {
+      throw new Error("Selected menu is missing");
+    }
+
+    const parentId = selected.parentId ?? null;
+
+    // Initial release: no recursive deletion.
+    if (plan.descendantCount !== 0) {
+      return { plan, parentId, empty: false };
+    }
+
+    const response = await api.getMenuContent(menuId);
+
+    requireDeleteSession(before);
+
+    const data = response.data;
+
+    const entries = Array.isArray(data)
+      ? data
+      : data?.contentList;
+
+    if (!Array.isArray(entries)) {
+      throw new Error("Content inventory unavailable");
+    }
+
+    return {
+      plan,
+      parentId,
+      empty: entries.length === 0,
+    };
+  }
+
   async function openDeleteDialog() {
+    if (
+      !mountedRef.current ||
+      deleteActionLock.current
+    ) return;
+
+    deleteActionLock.current = true;
+    deleteSnapshot.current = null;
+
     setDeleteOpen(true);
     setDeleteLoading(true);
     setDeleteError("");
@@ -462,59 +560,145 @@ function BackendMenuContextActionsScopedV2({
     try {
       const before = { ...getRenameContext() };
 
+      const candidate = await readDeleteCandidate(before);
+
+      requireDeleteSession(before);
+
+      setDeletePlan(candidate.plan);
+
+      if (!candidate.empty) {
+        setDeleteError(deleteText(
+          "delete.nonEmptyBlocked",
+          "Nur leere Men\u00fcs ohne Untermen\u00fcs k\u00f6nnen momentan gel\u00f6scht werden.",
+          "Only empty menus without submenus can currently be deleted.",
+        ));
+
+        return;
+      }
+
+      deleteSnapshot.current = {
+        context: before,
+        parentId: candidate.parentId,
+        caption: candidate.plan.caption,
+      };
+    } catch {
+      if (mountedRef.current) {
+        setDeleteError(t("delete.loadError"));
+      }
+    } finally {
+      deleteActionLock.current = false;
+
+      if (mountedRef.current) {
+        setDeleteLoading(false);
+      }
+    }
+  }
+
+  function closeDeleteDialog() {
+    if (deleteActionLock.current) return;
+
+    deleteSnapshot.current = null;
+    setDeletePlan(null);
+    setDeleteOpen(false);
+  }
+
+  async function saveDelete() {
+    const snapshot = deleteSnapshot.current;
+
+    if (
+      !snapshot ||
+      !deleteOpen ||
+      !deletePlan ||
+      deleteLoading ||
+      deleteBusy ||
+      deleteActionLock.current ||
+      !canWriteLocalMenuStructure() ||
+      !mountedRef.current
+    ) return;
+
+    deleteActionLock.current = true;
+    setDeleteBusy(true);
+    setDeleteError("");
+
+    let writeStarted = false;
+
+    try {
+      const candidate = await readDeleteCandidate(
+        snapshot.context,
+      );
+
       if (
-        !before.isLoggedIn ||
-        !before.canEdit ||
-        before.isLoggingOut ||
-        before.isSwitchingServer
+        !candidate.empty ||
+        candidate.parentId !== snapshot.parentId ||
+        candidate.plan.caption !== snapshot.caption ||
+        candidate.plan.menuId !== menuId
       ) {
-        throw new Error("Editing is not permitted");
+        throw new Error("Deletion preview has changed");
       }
 
-      const response = await before.client.getMenus(language);
+      const api = requireDeleteSession(snapshot.context);
 
-      const after = getRenameContext();
+      // Invalidate confirmation before the actual write.
+      deleteSnapshot.current = null;
+      writeStarted = true;
 
-      if (
-        after.client !== before.client ||
-        after.server !== before.server ||
-        after.authGeneration !== before.authGeneration ||
-        !after.isLoggedIn ||
-        !after.canEdit ||
-        after.isLoggingOut ||
-        after.isSwitchingServer
-      ) {
-        throw new Error("Session changed");
-      }
+      await api.deleteMenu(menuId);
 
-      const items = response.data?.menuList;
+      requireDeleteSession(snapshot.context);
 
-      if (!Array.isArray(items)) {
-        throw new Error("Menu list unavailable");
-      }
-
-      const menus = items.map(item => {
-        if (
-          typeof item.menuId !== "number" ||
-          typeof item.caption !== "string"
-        ) {
-          throw new Error("Invalid menu data");
-        }
-
-        return {
-          menuId: item.menuId,
-          parentId: item.parentId,
-          caption: item.caption,
-        };
+      const remaining = await loadBackendMenusForEditorV2({
+        getState,
       });
 
-      const plan = planBackendMenuDeletionV2(menus, menuId);
+      requireDeleteSession(snapshot.context);
 
-      setDeletePlan(plan);
+      if (remaining.some(item => item.menuId === menuId)) {
+        throw new Error("Deletion not verified");
+      }
+
+      await dispatch(initializeMenu()).unwrap();
+
+      if (mountedRef.current) {
+        setDeletePlan(null);
+        setDeleteOpen(false);
+      }
     } catch {
-      setDeleteError("delete.loadError");
+      deleteSnapshot.current = null;
+
+      // Never retry DELETE automatically.
+      if (
+        writeStarted &&
+        isCurrentMoveSession(snapshot.context) &&
+        canWriteLocalMenuStructure()
+      ) {
+        try {
+          await dispatch(initializeMenu()).unwrap();
+        } catch {
+          // Keep the result marked as unverified.
+        }
+      }
+
+      if (mountedRef.current) {
+        setDeleteError(
+          writeStarted
+            ? deleteText(
+                "delete.saveUnverified",
+                "L\u00f6schergebnis nicht sicher best\u00e4tigt. Bitte Men\u00fcbestand pr\u00fcfen.",
+                "Deletion result unverified. Please check the menu inventory.",
+              )
+            : deleteText(
+                "delete.previewChanged",
+                "L\u00f6schen abgebrochen. Bitte Dialog erneut \u00f6ffnen.",
+                "Deletion cancelled. Please reopen the dialog.",
+              ),
+        );
+      }
     } finally {
-      setDeleteLoading(false);
+      deleteActionLock.current = false;
+
+      if (mountedRef.current) {
+        setDeleteBusy(false);
+      }
     }
   }
 
@@ -676,7 +860,7 @@ function BackendMenuContextActionsScopedV2({
 
   async function saveMove() {
     if (
-      !STRUCTURAL_MENU_WRITES_ENABLED ||
+      !canWriteLocalMenuStructure() ||
       !mountedRef.current
     ) return;
 
@@ -824,8 +1008,24 @@ function BackendMenuContextActionsScopedV2({
     return ordered;
   })();
 
+  function canWriteLocalMenuStructure(): boolean {
+    const state = getState();
+    const context = selectBackendContentWriteContext(state);
+
+    return (
+      isLocalMenuCreateEnabledV2(context.server, __DEV__) &&
+      state.backendRoles.status === "ready" &&
+      selectCanEditInUiPreview(state) &&
+      context.isLoggedIn &&
+      context.canEdit &&
+      !context.isLoggingOut &&
+      !context.isSwitchingServer &&
+      state.api.isPointingToServer
+    );
+  }
+
   const moveDisabled =
-    !STRUCTURAL_MENU_WRITES_ENABLED ||
+    !canWriteLocalMenuStructure() ||
     moveBusy ||
     moveLoading ||
     !moveSnapshot ||
@@ -924,7 +1124,7 @@ function BackendMenuContextActionsScopedV2({
         }}
       />
 
-      <BackendMenuCreateDialogV2
+      <BackendConnectedMenuCreateDialogV2
         visible={createOpen}
         parentId={menuId}
         parentCaption={createParentCaption}
@@ -935,7 +1135,7 @@ function BackendMenuContextActionsScopedV2({
       />
       <BaseModal
         visible={deleteOpen}
-        onClose={() => setDeleteOpen(false)}
+        onClose={closeDeleteDialog}
         width={520}
       >
         <View style={{ gap: 16 }}>
@@ -948,17 +1148,10 @@ function BackendMenuContextActionsScopedV2({
           )}
 
           {deleteError !== "" && (
-            <Text style={{ color: "#b42318" }}>
-              {t(deleteError)}
+            <Text accessibilityRole="alert">
+              {deleteError}
             </Text>
           )}
-
-          <Text
-            testID="backend-delete-inventory-warning"
-            style={{ color: "#b42318" }}
-          >
-            {t("delete.inventoryIncomplete")}
-          </Text>
 
           {!deleteLoading && deletePlan !== null && (
             <>
@@ -974,11 +1167,13 @@ function BackendMenuContextActionsScopedV2({
                 })}
               </Text>
 
-              <Text style={{ color: "#b42318" }}>
-                {t("delete.contentWarning")}
+              <Text>
+                {deleteText(
+                  "delete.permanentWarning",
+                  "Das Men\u00fc wird endg\u00fcltig gel\u00f6scht.",
+                  "The menu will be permanently deleted.",
+                )}
               </Text>
-
-              <Text>{t("delete.disabled")}</Text>
             </>
           )}
 
@@ -989,34 +1184,39 @@ function BackendMenuContextActionsScopedV2({
               gap: 12,
             }}
           >
-            <Pressable
-              onPress={() => setDeleteOpen(false)}
-              style={{
-                paddingHorizontal: 16,
-                paddingVertical: 10,
-              }}
-            >
-              <Text>{t("delete.cancel")}</Text>
-            </Pressable>
+            <ActionButton
+              label={t("delete.cancel")}
+              variant="secondary"
+              disabled={deleteLoading || deleteBusy}
+              onPress={closeDeleteDialog}
+            />
 
-            <Pressable
-              disabled
-              style={{
-                paddingHorizontal: 16,
-                paddingVertical: 10,
-                backgroundColor: "#b42318",
-                opacity: 0.4,
-              }}
-            >
-              <Text style={{ color: "#ffffff" }}>
-                {t("delete.confirm", {
-                  count: deletePlan?.totalCount ?? 0,
-                })}
-              </Text>
-            </Pressable>
+            <ActionButton
+              label={
+                deleteBusy
+                  ? deleteText(
+                      "delete.saving",
+                      "Wird gel\u00f6scht...",
+                      "Deleting...",
+                    )
+                  : t("delete.confirm", {
+                      count: deletePlan?.totalCount ?? 0,
+                    })
+              }
+              disabled={
+                !canWriteLocalMenuStructure() ||
+                deleteLoading ||
+                deleteBusy ||
+                deleteError !== "" ||
+                deletePlan === null ||
+                deleteSnapshot.current === null
+              }
+              onPress={() => void saveDelete()}
+            />
           </View>
         </View>
       </BaseModal>
+
       <BaseModal
         visible={moveOpen}
         onClose={() => {
@@ -1217,7 +1417,7 @@ function BackendMenuContextActionsScopedV2({
             </View>
           )}
 
-          {!STRUCTURAL_MENU_WRITES_ENABLED && (
+          {!canWriteLocalMenuStructure() && (
             <Text>
               {t("menuErrors.fullInventoryRequired")}
             </Text>
