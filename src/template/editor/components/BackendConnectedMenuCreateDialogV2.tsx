@@ -39,10 +39,6 @@ import type {
 } from "../adapters/backendMenuAccessPolicyV2";
 
 import {
-  isLocalMenuCreateEnabledV2,
-} from "../adapters/localMenuCreatePolicyV2";
-
-import {
   BackendMenuCreateDialogV2,
   type BackendMenuCreateDialogV2Props,
 } from "./BackendMenuCreateDialogV2";
@@ -73,11 +69,15 @@ type DialogSnapshot = {
   parentId: number | null;
 };
 
-function canCreateLocally(state: TemplateRootState): boolean {
+function canCreateMenu(state: TemplateRootState): boolean {
   const context = selectBackendContentWriteContext(state);
 
   return (
-    isLocalMenuCreateEnabledV2(context.server, __DEV__) &&
+    typeof context.server === "string" &&
+    context.server.trim().length > 0 &&
+    Number.isSafeInteger(context.authGeneration) &&
+    Boolean(context.client) &&
+    state.api.isPointingToServer &&
     state.backendRoles.status === "ready" &&
     state.groupRoles.status === "ready" &&
     selectCanEditInUiPreview(state) &&
@@ -96,7 +96,7 @@ export function BackendConnectedMenuCreateDialogV2(
   const dispatch = useAppDispatch();
   const { i18n } = useTranslation(["Editor"]);
 
-  const enabled = useAppSelector(canCreateLocally);
+  const enabled = useAppSelector(canCreateMenu);
 
   const snapshotRef = useRef<DialogSnapshot | null>(null);
 
@@ -138,7 +138,7 @@ export function BackendConnectedMenuCreateDialogV2(
 
     if (
       accessMode !== "restricted" ||
-      !canCreateLocally(store.getState())
+      !canCreateMenu(store.getState())
     ) {
       throw new Error("create.permissionDenied");
     }
@@ -162,10 +162,9 @@ export function BackendConnectedMenuCreateDialogV2(
       isDialogCurrent: () =>
         snapshotRef.current === snapshot,
 
-      // Local development scope only.
-      // Production role assignment remains disabled.
+      // Require current verified permissions for role assignment.
       canAssignRoles: () =>
-        canCreateLocally(store.getState()),
+        canCreateMenu(store.getState()),
 
       refreshMenus: async () => {
         await dispatch(initializeMenu()).unwrap();

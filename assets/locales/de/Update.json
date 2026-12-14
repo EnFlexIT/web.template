@@ -47,6 +47,11 @@
         "search": "Keine Änderungen entsprechen der aktuellen Suche."
       },
       "templateTranslations": {
+        "0_0_17": {
+          "1": "Fehlerbehebung bei der Menüverwaltung im exportierten Web-Build.",
+          "2": "Erstellen, Verschieben, Sortieren und Löschen von Menüs unabhängig vom Entwicklungsmodus.",
+          "3": "Bestehende Servererkennung, Rollen- und Session-Prüfungen bleiben erhalten."
+        },
         "0_0_16": {
           "1": "Erstellen von Hauptmenüs und Untermenüs.",
           "2": "Umbenennen bestehender Menüs.",

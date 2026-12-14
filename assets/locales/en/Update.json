@@ -47,6 +47,11 @@
         "search": "No changes match the current search."
       },
       "templateTranslations": {
+        "0_0_17": {
+          "1": "Fixed menu management in the exported web build.",
+          "2": "Menu creation, moving, reordering and deletion no longer depend on development mode.",
+          "3": "Existing server detection, role checks and session validation remain intact."
+        },
         "0_0_16": {
           "1": "Create main menus and submenus.",
           "2": "Rename existing menus.",

@@ -1,7 +1,3 @@
-import {
-  isLocalMenuCreateEnabledV2,
-} from "../adapters/localMenuCreatePolicyV2";
-
 import React, {
   useLayoutEffect,
   useRef,
@@ -486,7 +482,7 @@ function BackendMenuContextActionsScopedV2({
       getState().api?.dynamic_content_api_v2?.defaultApi;
 
     if (
-      !canWriteLocalMenuStructure() ||
+      !canWriteMenuStructure() ||
       !isCurrentMoveSession(before) ||
       !api ||
       api !== before.client
@@ -612,7 +608,7 @@ function BackendMenuContextActionsScopedV2({
       deleteLoading ||
       deleteBusy ||
       deleteActionLock.current ||
-      !canWriteLocalMenuStructure() ||
+      !canWriteMenuStructure() ||
       !mountedRef.current
     ) return;
 
@@ -669,7 +665,7 @@ function BackendMenuContextActionsScopedV2({
       if (
         writeStarted &&
         isCurrentMoveSession(snapshot.context) &&
-        canWriteLocalMenuStructure()
+        canWriteMenuStructure()
       ) {
         try {
           await dispatch(initializeMenu()).unwrap();
@@ -860,7 +856,7 @@ function BackendMenuContextActionsScopedV2({
 
   async function saveMove() {
     if (
-      !canWriteLocalMenuStructure() ||
+      !canWriteMenuStructure() ||
       !mountedRef.current
     ) return;
 
@@ -1008,12 +1004,15 @@ function BackendMenuContextActionsScopedV2({
     return ordered;
   })();
 
-  function canWriteLocalMenuStructure(): boolean {
+  function canWriteMenuStructure(): boolean {
     const state = getState();
     const context = selectBackendContentWriteContext(state);
 
     return (
-      isLocalMenuCreateEnabledV2(context.server, __DEV__) &&
+      typeof context.server === "string" &&
+    context.server.trim().length > 0 &&
+    Number.isSafeInteger(context.authGeneration) &&
+    Boolean(context.client) &&
       state.backendRoles.status === "ready" &&
       selectCanEditInUiPreview(state) &&
       context.isLoggedIn &&
@@ -1025,7 +1024,7 @@ function BackendMenuContextActionsScopedV2({
   }
 
   const moveDisabled =
-    !canWriteLocalMenuStructure() ||
+    !canWriteMenuStructure() ||
     moveBusy ||
     moveLoading ||
     !moveSnapshot ||
@@ -1204,7 +1203,7 @@ function BackendMenuContextActionsScopedV2({
                     })
               }
               disabled={
-                !canWriteLocalMenuStructure() ||
+                !canWriteMenuStructure() ||
                 deleteLoading ||
                 deleteBusy ||
                 deleteError !== "" ||
@@ -1417,7 +1416,7 @@ function BackendMenuContextActionsScopedV2({
             </View>
           )}
 
-          {!canWriteLocalMenuStructure() && (
+          {!canWriteMenuStructure() && (
             <Text>
               {t("menuErrors.fullInventoryRequired")}
             </Text>

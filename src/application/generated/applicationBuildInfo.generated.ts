@@ -6,21 +6,29 @@ export const applicationBuildInfo =
   "application": {},
   "template": {
     "packageName": "enflex.it-template",
-    "version": "0.0.16"
+    "version": "0.0.17"
   },
   "release": {
     "templateNotes": [
-      "Erstellen von Hauptmenüs und Untermenüs.",
-      "Umbenennen bestehender Menüs.",
-      "Ändern der Menüposition und Reihenfolge.",
-      "Verschieben von Untermenüs innerhalb der Menüstruktur.",
-      "Sicheres Löschen leerer Menüs.",
-      "Schutz vor unbeabsichtigtem Löschen von Untermenüs und zugeordneten Inhalten.",
-      "Verbesserte Validierung der Menüstruktur.",
-      "Erweiterte Integration des Design Systems.",
-      "Strukturelle Schreiboperationen sind derzeit für die lokale Entwicklungsumgebung freigegeben."
+      "Fehlerbehebung bei der Menüverwaltung im exportierten Web-Build.",
+      "Erstellen, Verschieben, Sortieren und Löschen von Menüs unabhängig vom Entwicklungsmodus.",
+      "Bestehende Servererkennung, Rollen- und Session-Prüfungen bleiben erhalten."
     ],
     "templateHistory": [
+      {
+        "version": "0.0.16",
+        "notes": [
+          "Erstellen von Hauptmenüs und Untermenüs.",
+          "Umbenennen bestehender Menüs.",
+          "Ändern der Menüposition und Reihenfolge.",
+          "Verschieben von Untermenüs innerhalb der Menüstruktur.",
+          "Sicheres Löschen leerer Menüs.",
+          "Schutz vor unbeabsichtigtem Löschen von Untermenüs und zugeordneten Inhalten.",
+          "Verbesserte Validierung der Menüstruktur.",
+          "Erweiterte Integration des Design Systems.",
+          "Strukturelle Schreiboperationen sind derzeit für die lokale Entwicklungsumgebung freigegeben."
+        ]
+      },
       {
         "version": "0.0.15",
         "notes": [
