@@ -29,6 +29,7 @@ describe("normalizeBackendMenus", () => {
         parentID: undefined,
         position: 1,
         caption: "Root",
+        isHeadMenu: true,
         Screen: undefined,
       },
       {
@@ -36,6 +37,7 @@ describe("normalizeBackendMenus", () => {
         parentID: 100,
         position: 1,
         caption: "Child",
+        isHeadMenu: false,
         Screen: undefined,
       },
     ]);
@@ -124,5 +126,36 @@ describe("normalizeBackendMenus", () => {
     });
 
     expect(result).toEqual([]);
+  });
+});
+
+
+describe("header menu normalization", () => {
+  it("preserves explicit false and does not invent missing flags", () => {
+    const result = normalizeBackendMenus({
+      menuList: [
+        {
+          menuId: 501,
+          position: 1,
+          caption: "Sidebar",
+          isHeadMenu: false,
+        },
+        {
+          menuId: 502,
+          position: 2,
+          caption: "Legacy",
+        },
+        {
+          menuId: 503,
+          position: 3,
+          caption: "Invalid flag",
+          isHeadMenu: "true",
+        },
+      ],
+    });
+
+    expect(result[0].isHeadMenu).toBe(false);
+    expect(result[1].isHeadMenu).toBeUndefined();
+    expect(result[2].isHeadMenu).toBeUndefined();
   });
 });

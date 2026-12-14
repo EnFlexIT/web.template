@@ -44,6 +44,7 @@ import {
 interface BaseMenuItem<P = {}> {
   menuID: number;
   parentID?: number;
+  isHeadMenu?: boolean;
   position?: number;
   caption: string;
   icon?: IconName;

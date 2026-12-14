@@ -47,6 +47,13 @@
         "search": "No changes match the current search."
       },
       "templateTranslations": {
+        "0_0_18": {
+          "1": "Dynamic main menus directly in the header.",
+          "2": "Context-sensitive display of related submenus in the sidebar.",
+          "3": "Two-row header with the complete navigation path.",
+          "4": "Improved highlighting of active menus.",
+          "5": "Improved readability of menu management dialogs in dark mode."
+        },
         "0_0_17": {
           "1": "Fixed menu management in the exported web build.",
           "2": "Menu creation, moving, reordering and deletion no longer depend on development mode.",

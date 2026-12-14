@@ -1,3 +1,6 @@
+import { ThemedText as Text } from "@/template/components/design-system/themed/ThemedText";
+import { ThemedTextInput as TextInput } from "@/template/components/design-system/themed/ThemedTextInput";
+import { useUnistyles } from "react-native-unistyles";
 import React, {
   useEffect,
   useRef,
@@ -6,8 +9,6 @@ import React, {
 
 import {
   Pressable,
-  Text,
-  TextInput,
   View,
 } from "react-native";
 
@@ -51,6 +52,8 @@ export function BackendMenuCreateDialogV2({
   availableRoles = [],
   onSubmit,
 }: BackendMenuCreateDialogV2Props) {
+  const { theme } = useUnistyles();
+
   const { t } = useTranslation(["Editor"]);
 
   const [caption, setCaption] = useState("");
@@ -227,9 +230,9 @@ export function BackendMenuCreateDialogV2({
           <Text style={{
             padding: 12,
             borderWidth: 1,
-            borderColor: "#d0d0d0",
-            backgroundColor: "#f5f5f5",
-            color: "#111111",
+            borderColor: theme.colors.border,
+            backgroundColor: theme.colors.background,
+            color: theme.colors.text,
           }}>
             {loading
               ? t("create.loading")
@@ -253,12 +256,12 @@ export function BackendMenuCreateDialogV2({
             maxLength={120}
             style={{
               borderWidth: 1,
-              borderColor: "#d0d0d0",
+              borderColor: theme.colors.border,
               paddingHorizontal: 12,
               paddingVertical: 10,
               fontSize: 14,
-              backgroundColor: "#ffffff",
-              color: "#111111",
+              backgroundColor: theme.colors.card,
+              color: theme.colors.text,
               opacity: inputDisabled ? 0.6 : 1,
             }}
           />
@@ -309,10 +312,10 @@ export function BackendMenuCreateDialogV2({
                     borderWidth: 1,
                     borderRadius: 6,
                     borderColor: checked
-                      ? "#2463eb"
-                      : "#d0d0d0",
+                      ? theme.colors.primary
+                      : theme.colors.border,
                     backgroundColor: checked
-                      ? "#2463eb18"
+                      ? theme.colors.background
                       : "transparent",
                   }}
                 >
@@ -365,8 +368,8 @@ export function BackendMenuCreateDialogV2({
                     padding: 10,
                     borderWidth: 1,
                     borderColor: checked
-                      ? "#2463eb"
-                      : "#d0d0d0",
+                      ? theme.colors.primary
+                      : theme.colors.border,
                     borderRadius: 6,
                   }}
                 >
@@ -397,7 +400,7 @@ export function BackendMenuCreateDialogV2({
           <Text
             testID="create-menu-error"
             accessibilityRole="alert"
-            style={{ color: "#b42318" }}
+            style={{ color: theme.colors.notification }}
           >
             {parentError || (error ? t(error) : "")}
           </Text>

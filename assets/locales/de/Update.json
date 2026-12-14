@@ -47,6 +47,13 @@
         "search": "Keine Änderungen entsprechen der aktuellen Suche."
       },
       "templateTranslations": {
+        "0_0_18": {
+          "1": "Dynamische Hauptmenüs direkt im Header.",
+          "2": "Kontextabhängige Anzeige der zugehörigen Untermenüs in der Sidebar.",
+          "3": "Zweizeiliger Header mit vollständigem Navigationspfad.",
+          "4": "Verbesserte Darstellung aktiver Menüs.",
+          "5": "Verbesserte Lesbarkeit der Menüverwaltungsdialoge im Dark Mode."
+        },
         "0_0_17": {
           "1": "Fehlerbehebung bei der Menüverwaltung im exportierten Web-Build.",
           "2": "Erstellen, Verschieben, Sortieren und Löschen von Menüs unabhängig vom Entwicklungsmodus.",

@@ -106,6 +106,9 @@ export function normalizeBackendMenus(
       parentID,
       caption: value.caption,
       position: value.position,
+      ...(typeof value.isHeadMenu === "boolean"
+        ? { isHeadMenu: value.isHeadMenu }
+        : {}),
       Screen: undefined,
     });
 

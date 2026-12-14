@@ -6,15 +6,25 @@ export const applicationBuildInfo =
   "application": {},
   "template": {
     "packageName": "enflex.it-template",
-    "version": "0.0.17"
+    "version": "0.0.18"
   },
   "release": {
     "templateNotes": [
-      "Fehlerbehebung bei der Menüverwaltung im exportierten Web-Build.",
-      "Erstellen, Verschieben, Sortieren und Löschen von Menüs unabhängig vom Entwicklungsmodus.",
-      "Bestehende Servererkennung, Rollen- und Session-Prüfungen bleiben erhalten."
+      "Dynamische Hauptmenüs direkt im Header.",
+      "Kontextabhängige Anzeige der zugehörigen Untermenüs in der Sidebar.",
+      "Zweizeiliger Header mit vollständigem Navigationspfad.",
+      "Verbesserte Darstellung aktiver Menüs.",
+      "Verbesserte Lesbarkeit der Menüverwaltungsdialoge im Dark Mode."
     ],
     "templateHistory": [
+      {
+        "version": "0.0.17",
+        "notes": [
+          "Fehlerbehebung bei der Menüverwaltung im exportierten Web-Build.",
+          "Erstellen, Verschieben, Sortieren und Löschen von Menüs unabhängig vom Entwicklungsmodus.",
+          "Bestehende Servererkennung, Rollen- und Session-Prüfungen bleiben erhalten."
+        ]
+      },
       {
         "version": "0.0.16",
         "notes": [

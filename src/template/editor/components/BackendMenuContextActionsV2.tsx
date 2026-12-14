@@ -1,3 +1,5 @@
+import { ThemedText as Text } from "@/template/components/design-system/themed/ThemedText";
+import { useUnistyles } from "react-native-unistyles";
 import React, {
   useLayoutEffect,
   useRef,
@@ -17,7 +19,6 @@ import {
 } from "../adapters/planBackendMenuDeletionV2";
 import {
   Pressable,
-  Text,
   View,
 } from "react-native";
 import { useStore } from "react-redux";
@@ -166,6 +167,8 @@ function BackendMenuContextActionsScopedV2({
   menuId,
   canAddSubmenu = false,
 }: BackendMenuContextActionsV2Props) {
+  const { theme } = useUnistyles();
+
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const dispatch = useAppDispatch();
   const store = useStore();
@@ -1244,10 +1247,10 @@ function BackendMenuContextActionsScopedV2({
                     borderWidth: 1,
                     borderRadius: 6,
                     borderColor: moveMode === mode
-                      ? "#2463eb"
-                      : "#cccccc",
+                      ? theme.colors.primary
+                      : theme.colors.border,
                     backgroundColor: moveMode === mode
-                      ? "#2463eb18"
+                      ? theme.colors.background
                       : "transparent",
                   }}
                 >
@@ -1286,10 +1289,10 @@ function BackendMenuContextActionsScopedV2({
                     padding: 12,
                     borderWidth: 1,
                     borderColor: item.menuId === menuId
-                      ? "#2463eb"
-                      : "#cccccc",
+                      ? theme.colors.primary
+                      : theme.colors.border,
                     backgroundColor: item.menuId === menuId
-                      ? "#2463eb18"
+                      ? theme.colors.background
                       : "transparent",
                     borderRadius: 6,
                   }}
@@ -1318,7 +1321,7 @@ function BackendMenuContextActionsScopedV2({
                     flex: 1,
                     padding: 12,
                     borderWidth: 1,
-                    borderColor: "#cccccc",
+                    borderColor: theme.colors.border,
                     borderRadius: 6,
                     opacity:
                       moveBusy || movePosition <= 1 ? 0.4 : 1,
@@ -1345,7 +1348,7 @@ function BackendMenuContextActionsScopedV2({
                     flex: 1,
                     padding: 12,
                     borderWidth: 1,
-                    borderColor: "#cccccc",
+                    borderColor: theme.colors.border,
                     borderRadius: 6,
                     opacity:
                       moveBusy ||
@@ -1391,11 +1394,11 @@ function BackendMenuContextActionsScopedV2({
                     borderRadius: 6,
                     borderColor:
                       moveTargetId === target.menuId
-                        ? "#2463eb"
-                        : "#cccccc",
+                        ? theme.colors.primary
+                        : theme.colors.border,
                     backgroundColor:
                       moveTargetId === target.menuId
-                        ? "#2463eb18"
+                        ? theme.colors.background
                         : "transparent",
                   }}
                 >
@@ -1423,7 +1426,7 @@ function BackendMenuContextActionsScopedV2({
           )}
 
           {moveError !== "" && (
-            <Text style={{ color: "#b42318" }}>
+            <Text style={{ color: theme.colors.notification }}>
               {t(moveError, { defaultValue: moveError })}
             </Text>
           )}
@@ -1493,7 +1496,7 @@ function BackendMenuContextActionsScopedV2({
           )}
 
           {renameError !== "" && (
-            <Text style={{ color: "#b42318" }}>
+            <Text style={{ color: theme.colors.notification }}>
               {renameError}
             </Text>
           )}

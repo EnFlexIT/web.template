@@ -1075,6 +1075,7 @@ function RootStack<
           ) => (
             <Header
               {...props}
+              rootMenus={menu}
             />
           ),
         }}

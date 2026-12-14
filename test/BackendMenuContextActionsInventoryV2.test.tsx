@@ -1,3 +1,33 @@
+
+// Mock the native theme runtime in Jest.
+// Keep the actual dialog components and assertions intact.
+jest.mock("react-native-unistyles", () => {
+  const theme = {
+    colors: {
+      primary: "#007aff",
+      background: "#f2f2f2",
+      card: "#ffffff",
+      text: "#1c1c1e",
+      border: "#cccccc",
+      notification: "#ff3b30",
+      highlight: "#007aff",
+    },
+    info: {
+      screenMargin: 16,
+    },
+  };
+
+  return {
+    useUnistyles: () => ({ theme }),
+    StyleSheet: {
+      create: (definition: any) =>
+        typeof definition === "function"
+          ? definition(theme)
+          : definition,
+    },
+  };
+});
+
 jest.mock(
   "@/template/components/design-system/ui-elements/ActionButton",
   () => {

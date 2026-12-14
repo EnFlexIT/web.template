@@ -59,6 +59,7 @@ import {
 
 import {
   filterVisibleMenuRoots,
+  getHeaderMenuPresentation,
 } from "@/template/navigation/filterVisibleMenuRoots";
 
 import {
@@ -320,10 +321,14 @@ function DrawerItem({
         onHoverOut={() =>
           setHovered(false)
         }
-        style={
-          styles.row
-        }
+        style={[styles.row, styles.menuRow]}
       >
+        {isActive && (
+          <View
+            pointerEvents="none"
+            style={styles.activeMenuBackground}
+          />
+        )}
         <View
           style={
             styles.chevronSlot
@@ -560,11 +565,17 @@ export function Navigation({
     !isDynamicMenuItem(root.val) &&
     root.val.caption === "settings";
 
+  const { sidebarRoots } =
+    getHeaderMenuPresentation(
+      visibleRootMenus,
+      activeMenuId,
+    );
+
   const primaryRootMenus =
-    visibleRootMenus.filter(root => !isSettingsRoot(root));
+    sidebarRoots.filter(root => !isSettingsRoot(root));
 
   const settingsRootMenus =
-    visibleRootMenus.filter(isSettingsRoot);
+    sidebarRoots.filter(isSettingsRoot);
 
   const renderRootMenu = (root: MenuTree) => (
     <DrawerItem
@@ -594,9 +605,10 @@ export function Navigation({
         }}
       >
         <View
-          style={
-            styles.logoContainer
-          }
+          style={[
+            styles.logoContainer,
+            isWide && { minHeight: 92 },
+          ]}
         >
           <Logo
             style={{
@@ -670,7 +682,7 @@ const styles =
   StyleSheet.create(
     (theme) => ({
       innerContainer: {
-        gap: 10,
+        gap: 6,
       },
 
       childrenContainer: {
@@ -685,6 +697,25 @@ const styles =
           "center",
 
         gap: 6,
+      },
+
+      menuRow: {
+        minHeight: 28,
+        paddingVertical: 4,
+        paddingHorizontal: 4,
+        borderRadius: 4,
+        position: "relative",
+      },
+
+      activeMenuBackground: {
+        position: "absolute",
+        top: 0,
+        bottom: 0,
+        left: 0,
+        right: 0,
+        borderRadius: 4,
+        backgroundColor: theme.colors.primary,
+        opacity: 0.10,
       },
 
       chevronSlot: {
@@ -713,8 +744,8 @@ const styles =
         variants: {
           isCurrentRoute: {
             true: {
-              textDecorationLine:
-                "underline",
+              fontWeight: "600",
+              color: theme.colors.primary,
             },
           },
         },
