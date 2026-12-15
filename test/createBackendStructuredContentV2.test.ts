@@ -92,7 +92,7 @@ function setup(
 }
 
 describe("Structured content persistence V2", () => {
-  it("rejects unapproved chart writes before accessing state", async () => {
+  it("rejects invalid menu IDs before accessing state", async () => {
     const getState = jest.fn();
 
     expect(STRUCTURED_CONTENT_WRITES_ENABLED)
@@ -107,7 +107,9 @@ describe("Structured content persistence V2", () => {
         },
         getState,
         isCurrent: () => true,
-      }),
+
+      menuId: 0,
+}),
     ).rejects.toMatchObject({
       code: "writesDisabled",
       writeAttempted: false,
@@ -421,5 +423,64 @@ describe("Structured content persistence V2", () => {
     });
 
     expect(client.create).not.toHaveBeenCalled();
+  });
+});
+
+import {
+  executeStructuredContentCreateV2 as executeImageCreate,
+} from "@/template/editor/adapters/createBackendStructuredContentV2";
+
+describe("Image creation through structured executor", () => {
+  test("creates, reads back and verifies menu assignment", async () => {
+    const dataInB64 =
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=";
+
+    let saved: Record<string, unknown> | undefined;
+
+    const create = jest.fn(async request => {
+      saved = {
+        ...request.content,
+        uniqueContentId: 901,
+      };
+
+      return { elementId: 901 };
+    });
+
+    const read = jest.fn(async () => saved);
+
+    const loadMenu = jest.fn(async () =>
+      saved
+        ? [{ backendContentId: 901, position: 1 }]
+        : []
+    );
+
+    const result = await executeImageCreate({
+      menuId: 10003,
+      position: 1,
+      input: {
+        kind: "image",
+        draft: {
+          name: "test.png",
+          mimeType: "image/png",
+          size: Buffer.from(dataInB64, "base64").length,
+          dataInB64,
+        },
+      },
+      isCurrentAndWritable: () => true,
+      client: { create, read, loadMenu },
+    });
+
+    expect(result).toBe(901);
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(read).toHaveBeenCalledWith(901);
+    expect(loadMenu).toHaveBeenCalledTimes(2);
+
+    expect(saved).toMatchObject({
+      uniqueContentId: 901,
+      abstractSiteContentType: "SiteContentImage",
+      mimeType: "image/png",
+      dataInB64,
+      editable: true,
+    });
   });
 });

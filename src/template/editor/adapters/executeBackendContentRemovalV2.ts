@@ -3,6 +3,31 @@ export interface RemovalContentEntry {
   position: number;
   kind: string;
   editable?: boolean;
+  original?: {
+    abstractSiteContentType?: unknown;
+    editable?: unknown;
+  };
+}
+
+export function canRemoveBackendContentV2(
+  entry: RemovalContentEntry | null | undefined,
+): boolean {
+  if (!entry) return false;
+
+  if (entry.kind === "text") {
+    return entry.editable === true;
+  }
+
+  return (
+    entry.kind === "unsupported" &&
+    entry.original?.editable === true &&
+    [
+      "SiteContentChart",
+      "SiteContentImage",
+      "SiteContentTableWithValues",
+      "SiteContentProperties",
+    ].includes(String(entry.original.abstractSiteContentType))
+  );
 }
 
 export interface ExecuteContentRemovalParams {
@@ -107,9 +132,7 @@ export async function executeBackendContentRemovalV2({
     );
 
     if (
-      !target ||
-      target.kind !== "text" ||
-      target.editable !== true
+      !canRemoveBackendContentV2(target)
     ) {
       throw new Error(
         "Content removal is not permitted",

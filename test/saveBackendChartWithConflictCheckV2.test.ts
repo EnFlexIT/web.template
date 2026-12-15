@@ -1,3 +1,6 @@
+import { buildPropertiesDraftV2, createPropertiesDraftV2, readPropertiesDraftV2 } from "../src/template/editor/adapters/buildPropertiesDraftV2";
+import { buildStructuredContentCreateRequestV2 } from "../src/template/editor/adapters/buildStructuredContentCreateRequestV2";
+import { buildTableDraftV2, createTableDraftV2, readTableDraftV2 } from "../src/template/editor/adapters/buildTableDraftV2";
 import {
   executeBackendChartUpdateV2,
   saveBackendChartWithConflictCheckV2,
@@ -398,5 +401,378 @@ describe("Backend chart update with conflict check V2", () => {
       code: "verificationFailed",
       writeAttempted: false,
     });
+  });
+});
+
+describe("Image PUT through shared update executor", () => {
+  const previous =
+    "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAPUlEQVR42mOUK97HQEvAxEBjMGrBCLCABavow/hmMsySX1g7GgejFoxaMGrBqAWjFgyQBYyjDa9RCwa/BQDWSgXfUiV5OQAAAABJRU5ErkJggg==";
+
+  const next =
+    "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAGklEQVR42mPUWBDAQApgYiARjGoY1TB0NAAAi2UBOGE5HhMAAAAASUVORK5CYII=";
+
+  function imageSetup() {
+    const original = {
+      abstractSiteContentType: "SiteContentImage",
+      uniqueContentId: elementId,
+      editable: true,
+      updatePeriodInSeconds: 60,
+      mimeType: "image/png",
+      dataInB64: previous,
+    };
+
+    let stored: unknown = original;
+
+    const read = jest.fn(async (_id: number) => stored);
+
+    const update = jest.fn(async (
+      _id: number,
+      request: Parameters<ChartUpdateClientV2["update"]>[1],
+      _current: () => boolean,
+      markStarted: () => void,
+    ) => {
+      markStarted();
+      stored = request.content;
+    });
+
+    const params = {
+      elementId,
+      original,
+      draft: {
+        name: "replacement.png",
+        mimeType: "image/png",
+        size: Buffer.from(next, "base64").length,
+        dataInB64: next,
+      },
+      client: { read, update },
+      isCurrentAndWritable: () => true,
+    };
+
+    return { params, read, update, original };
+  }
+
+  it("replaces image while preserving identity and metadata", async () => {
+    const { params, read, update, original } = imageSetup();
+
+    await executeBackendChartUpdateV2(params);
+
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(update).toHaveBeenCalledTimes(1);
+
+    expect(update.mock.calls[0][1].content).toEqual({
+      ...original,
+      dataInB64: next,
+    });
+  });
+
+  it("blocks locked images", async () => {
+    const { params, update } = imageSetup();
+
+    params.original.editable = false;
+
+    await expect(
+      executeBackendChartUpdateV2(params),
+    ).rejects.toMatchObject({ code: "invalidDraft" });
+
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("blocks concurrent image changes", async () => {
+    const { params, read, update, original } = imageSetup();
+
+    read.mockResolvedValueOnce({
+      ...original,
+      updatePeriodInSeconds: 120,
+    });
+
+    await expect(
+      executeBackendChartUpdateV2(params),
+    ).rejects.toMatchObject({ code: "contentConflict" });
+
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("blocks invalid image data", async () => {
+    const { params, update } = imageSetup();
+
+    params.draft.dataInB64 = "invalid";
+
+    await expect(
+      executeBackendChartUpdateV2(params),
+    ).rejects.toMatchObject({ code: "invalidDraft" });
+
+    expect(update).not.toHaveBeenCalled();
+  });
+});
+
+
+describe("Table PUT through shared update executor", () => {
+  function tableSetup() {
+    const initial = createTableDraftV2();
+    const content = buildTableDraftV2(initial);
+
+    if (!content) throw new Error("Invalid table fixture");
+
+    const original = {
+      ...content,
+      uniqueContentId: elementId,
+      editable: true,
+      updatePeriodInSeconds: 60,
+    };
+
+    const draft = readTableDraftV2(original);
+
+    if (!draft) throw new Error("Table import failed");
+
+    let stored: unknown = original;
+
+    const read = jest.fn(async (_id: number) => stored);
+
+    const update = jest.fn(async (
+      _id: number,
+      request: Parameters<ChartUpdateClientV2["update"]>[1],
+      _current: () => boolean,
+      markStarted: () => void,
+    ) => {
+      markStarted();
+      stored = request.content;
+    });
+
+    const params = {
+      elementId,
+      original,
+      draft,
+      client: { read, update },
+      isCurrentAndWritable: () => true,
+    };
+
+    return { params, original, draft, read, update };
+  }
+
+  it("round trips all stored values and types", () => {
+    const { original, draft } = tableSetup();
+
+    expect(buildTableDraftV2(draft)).toMatchObject({
+      header: original.header,
+      dataType: original.dataType,
+      data: original.data,
+    });
+  });
+
+  it("updates table cells while preserving identity", async () => {
+    const { params, original, draft, read, update } = tableSetup();
+
+    draft.rows[0].values[1] = "99.5";
+
+    await executeBackendChartUpdateV2(params);
+
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(update).toHaveBeenCalledTimes(1);
+
+    expect(update.mock.calls[0][1].content).toEqual({
+      ...original,
+      data: [
+        ["A1", "99.5", "true"],
+        ["A2", "20.5", "false"],
+      ],
+    });
+  });
+
+  it("updates table structure", async () => {
+    const { params, draft, update } = tableSetup();
+
+    draft.columns.push({
+      id: 4, name: "D", type: "INTEGER",
+    });
+
+    draft.rows.forEach(row => row.values.push("10"));
+
+    await executeBackendChartUpdateV2(params);
+
+    expect(update.mock.calls[0][1].content).toMatchObject({
+      header: ["A", "B", "C", "D"],
+      dataType: ["STRING", "DOUBLE", "BOOLEAN", "INTEGER"],
+    });
+  });
+
+  it("rejects invalid table drafts", async () => {
+    const { params, draft, update } = tableSetup();
+
+    draft.rows[0].values[1] = "invalid";
+
+    await expect(
+      executeBackendChartUpdateV2(params),
+    ).rejects.toMatchObject({
+      code: "invalidDraft",
+      writeAttempted: false,
+    });
+
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("rejects concurrent table changes", async () => {
+    const { params, original, draft, read, update } = tableSetup();
+
+    draft.rows[0].values[1] = "99.5";
+
+    read.mockResolvedValueOnce({
+      ...original,
+      data: [
+        ["A1", "22.5", "true"],
+        ["A2", "20.5", "false"],
+      ],
+    });
+
+    await expect(
+      executeBackendChartUpdateV2(params),
+    ).rejects.toMatchObject({
+      code: "contentConflict",
+      writeAttempted: false,
+    });
+
+    expect(update).not.toHaveBeenCalled();
+  });
+});
+
+
+describe("Properties POST and PUT", () => {
+  function propertiesSetup() {
+    const content = buildPropertiesDraftV2(
+      createPropertiesDraftV2(),
+    );
+
+    if (!content) throw new Error("Invalid properties fixture");
+
+    const original = {
+      ...content,
+      uniqueContentId: elementId,
+      editable: true,
+      updatePeriodInSeconds: 60,
+    };
+
+    const draft = readPropertiesDraftV2(original);
+
+    if (!draft) throw new Error("Properties import failed");
+
+    let stored: unknown = original;
+
+    const read = jest.fn(async (_id: number) => stored);
+
+    const update = jest.fn(async (
+      _id: number,
+      request: Parameters<ChartUpdateClientV2["update"]>[1],
+      _current: () => boolean,
+      markStarted: () => void,
+    ) => {
+      markStarted();
+      stored = request.content;
+    });
+
+    const params = {
+      elementId,
+      original,
+      draft,
+      client: { read, update },
+      isCurrentAndWritable: () => true,
+    };
+
+    return { params, original, draft, read, update };
+  }
+
+  it("builds a Properties create request", () => {
+    const draft = createPropertiesDraftV2();
+
+    expect(buildStructuredContentCreateRequestV2({
+      menuId: 10001,
+      position: 1,
+      input: { kind: "properties", draft },
+    })).toMatchObject({
+      ok: true,
+      request: {
+        menuId: 10001,
+        position: 1,
+        content: {
+          ...buildPropertiesDraftV2(draft),
+          editable: true,
+          updatePeriodInSeconds: 0,
+        },
+      },
+    });
+  });
+
+  it("imports properties without losing values or types", () => {
+    const { original, draft } = propertiesSetup();
+
+    expect(buildPropertiesDraftV2(draft)).toMatchObject({
+      propertyEntries: original.propertyEntries,
+    });
+  });
+
+  it("updates properties while preserving identity", async () => {
+    const { params, original, draft, read, update } =
+      propertiesSetup();
+
+    draft.entries[0].value = "Updated system";
+
+    await executeBackendChartUpdateV2(params);
+
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(update).toHaveBeenCalledTimes(1);
+
+    expect(update.mock.calls[0][1].content).toEqual({
+      ...original,
+      propertyEntries:
+        buildPropertiesDraftV2(draft)?.propertyEntries,
+    });
+  });
+
+  it("rejects duplicate property keys", async () => {
+    const { params, draft, update } = propertiesSetup();
+
+    draft.entries[1].key = draft.entries[0].key;
+
+    await expect(
+      executeBackendChartUpdateV2(params),
+    ).rejects.toMatchObject({
+      code: "invalidDraft",
+      writeAttempted: false,
+    });
+
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("rejects concurrent changes", async () => {
+    const { params, original, draft, read, update } =
+      propertiesSetup();
+
+    draft.entries[0].value = "Updated system";
+
+    read.mockResolvedValueOnce({
+      ...original,
+      updatePeriodInSeconds: 120,
+    });
+
+    await expect(
+      executeBackendChartUpdateV2(params),
+    ).rejects.toMatchObject({
+      code: "contentConflict",
+      writeAttempted: false,
+    });
+
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("rejects locked properties", async () => {
+    const { params, original, update } = propertiesSetup();
+
+    original.editable = false;
+
+    await expect(
+      executeBackendChartUpdateV2(params),
+    ).rejects.toMatchObject({
+      writeAttempted: false,
+    });
+
+    expect(update).not.toHaveBeenCalled();
   });
 });

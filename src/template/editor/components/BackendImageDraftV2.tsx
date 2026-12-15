@@ -25,6 +25,11 @@ import {
 } from "../adapters/buildImageDraftV2";
 
 interface Props {
+  initialDraft?: ImageDraft;
+  saveAvailable?: boolean;
+  onExistingPreviewChange?: (
+    content: ReturnType<typeof buildImageDraftV2>,
+  ) => void;
   menuId: number;
   disabled?: boolean;
   onSaveDraftChange?: (
@@ -79,6 +84,9 @@ function readImageFile(
 export function BackendImageDraftV2({
   menuId,
   disabled = false,
+  initialDraft,
+  saveAvailable = false,
+  onExistingPreviewChange,
   onSaveDraftChange,
 }: Props) {
   const { t, i18n } = useTranslation(["Editor"]);
@@ -92,7 +100,7 @@ export function BackendImageDraftV2({
     useBackendLiveContent();
 
   const [draft, setDraft] =
-    useState<ImageDraft | null>(null);
+    useState<ImageDraft | null>(initialDraft ?? null);
 
   const [error, setError] =
     useState<ImageError | null>(null);
@@ -102,13 +110,15 @@ export function BackendImageDraftV2({
   const generation = useRef(0);
   const busyRef = useRef(false);
 
+  const resetDisabled = !initialDraft && disabled;
+
   useLayoutEffect(() => {
     generation.current += 1;
     busyRef.current = false;
     setBusy(false);
     setDragging(false);
     dragDepth.current = 0;
-    setDraft(null);
+    setDraft(initialDraft ?? null);
     setError(null);
 
     return () => {
@@ -117,7 +127,8 @@ export function BackendImageDraftV2({
     };
   }, [
     menuId,
-    disabled,
+    resetDisabled,
+    initialDraft,
     setLiveStructuredDraft,
   ]);
 
@@ -130,10 +141,11 @@ export function BackendImageDraftV2({
   // This callback never performs persistence.
   useEffect(() => {
     onSaveDraftChange?.(
-      disabled || !content ? null : draft,
+      disabled || busy || !content ? null : draft,
     );
   }, [
     disabled,
+    busy,
     content,
     draft,
     onSaveDraftChange,
@@ -146,6 +158,11 @@ export function BackendImageDraftV2({
   }, [menuId, onSaveDraftChange]);
 
   useEffect(() => {
+    if (onExistingPreviewChange) {
+      if (!disabled) onExistingPreviewChange(content);
+      return;
+    }
+
     setLiveStructuredDraft?.(
       menuId,
       disabled || !content
@@ -156,14 +173,17 @@ export function BackendImageDraftV2({
     menuId,
     content,
     disabled,
+    onExistingPreviewChange,
     setLiveStructuredDraft,
   ]);
 
   useEffect(() => {
     return () => {
-      setLiveStructuredDraft?.(menuId, null);
+      if (!onExistingPreviewChange) {
+        setLiveStructuredDraft?.(menuId, null);
+      }
     };
-  }, [menuId, setLiveStructuredDraft]);
+  }, [menuId, setLiveStructuredDraft, onExistingPreviewChange]);
 
   const tr = (key: string) =>
     t(`backendContent.imageDraft.${key}`);
@@ -490,7 +510,7 @@ export function BackendImageDraftV2({
         )
       )}
 
-      <ThemedText>{tr("saveUnavailable")}</ThemedText>
+      {!saveAvailable && <ThemedText>{tr("saveUnavailable")}</ThemedText>}
     </View>
   );
 }

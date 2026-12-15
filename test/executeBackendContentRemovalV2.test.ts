@@ -1,4 +1,8 @@
 import {
+  executeBackendContentRemovalV2 as executeStructuredRemoval,
+} from "../src/template/editor/adapters/executeBackendContentRemovalV2";
+
+import {
   executeBackendContentRemovalV2,
   type RemovalContentEntry,
 } from "../src/template/editor/adapters/executeBackendContentRemovalV2";
@@ -288,5 +292,106 @@ describe("executeBackendContentRemovalV2", () => {
     await executeBackendContentRemovalV2(params);
 
     expect(JSON.stringify(original)).toBe(before);
+  });
+});
+
+
+describe("Unified structured content removal", () => {
+  const types = [
+    "SiteContentChart",
+    "SiteContentImage",
+    "SiteContentTableWithValues",
+    "SiteContentProperties",
+  ];
+
+  function fixture(type: string, editable = true) {
+    return {
+      backendContentId: 20172,
+      position: 2,
+      kind: "unsupported",
+      original: {
+        abstractSiteContentType: type,
+        editable,
+      },
+    };
+  }
+
+  it.each(types)("removes and verifies %s", async type => {
+    const target = fixture(type);
+    const remaining = {
+      backendContentId: 20100,
+      position: 1,
+      kind: "text",
+      editable: true,
+    };
+
+    let stored = [remaining, target];
+
+    const load = jest.fn(async () => stored);
+    const remove = jest.fn(async () => {
+      stored = [remaining];
+    });
+
+    await expect(executeStructuredRemoval({
+      elementId: target.backendContentId,
+      original: stored,
+      load,
+      remove,
+      isCurrent: () => true,
+    })).resolves.toEqual([remaining]);
+
+    expect(remove).toHaveBeenCalledTimes(1);
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(types)("protects locked %s", async type => {
+    const target = fixture(type, false);
+    const remove = jest.fn(async () => {});
+
+    await expect(executeStructuredRemoval({
+      elementId: target.backendContentId,
+      original: [target],
+      load: async () => [target],
+      remove,
+      isCurrent: () => true,
+    })).rejects.toMatchObject({
+      attemptedWrite: false,
+    });
+
+    expect(remove).not.toHaveBeenCalled();
+  });
+
+  it("rejects unknown content types", async () => {
+    const target = fixture("UnknownContent");
+    const remove = jest.fn(async () => {});
+
+    await expect(executeStructuredRemoval({
+      elementId: target.backendContentId,
+      original: [target],
+      load: async () => [target],
+      remove,
+      isCurrent: () => true,
+    })).rejects.toMatchObject({
+      attemptedWrite: false,
+    });
+
+    expect(remove).not.toHaveBeenCalled();
+  });
+
+  it("rejects an unverified removal", async () => {
+    const target = fixture("SiteContentChart");
+    const remove = jest.fn(async () => {});
+
+    await expect(executeStructuredRemoval({
+      elementId: target.backendContentId,
+      original: [target],
+      load: async () => [target],
+      remove,
+      isCurrent: () => true,
+    })).rejects.toMatchObject({
+      attemptedWrite: true,
+    });
+
+    expect(remove).toHaveBeenCalledTimes(1);
   });
 });

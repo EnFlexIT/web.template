@@ -23,6 +23,7 @@ import {
 // Keep disabled until the backend contract is verified.
 import {
   canTestStructuredWriteV2,
+  canTestStructuredWriteTargetV2,
 } from "./structuredContentWritePolicyV2";
 
 // General production rollout remains disabled.
@@ -40,6 +41,35 @@ export function canCreateStructuredContentLocallyV2(
     contentType: "SiteContentChart",
     chartType,
   });
+}
+
+export function canCreateStructuredTargetLocallyV2(
+  menuId: number,
+  server: unknown,
+): boolean {
+  return canTestStructuredWriteTargetV2({
+    development: __DEV__,
+    server,
+    menuId,
+  });
+}
+
+export const canCreateImageLocallyV2 =
+  canCreateStructuredTargetLocallyV2;
+
+function canCreateStructuredInputLocallyV2(
+  menuId: number,
+  server: unknown,
+  input: StructuredContentCreateParamsV2["input"],
+): boolean {
+  if (input.kind === "chart") {
+    return canCreateStructuredContentLocallyV2(
+      menuId, server, input.draft.chartType,
+    );
+  }
+
+  return (input.kind === "image" || input.kind === "table" || input.kind === "properties") &&
+    canCreateStructuredTargetLocallyV2(menuId, server);
 }
 
 export interface StructuredMenuEntryV2 {
@@ -323,34 +353,32 @@ export async function createBackendStructuredContentV2({
   isCurrent,
   onWriteStarted,
 }: CreateBackendStructuredParamsV2): Promise<number> {
+  // Reject unsupported writes before accessing Redux state.
   if (
-    !__DEV__ ||
-    menuId !== 10003 ||
+    (input.kind === "image" || input.kind === "table" || input.kind === "properties")
+      ? (!__DEV__ || !Number.isSafeInteger(menuId) || menuId <= 0)
+      : (!__DEV__ ||
+    (!Number.isSafeInteger(menuId) || menuId <= 0) ||
     input.kind !== "chart" ||
     (
       input.draft.chartType !== "PieChart" &&
-      input.draft.chartType !== "BarChart"
-    )
+      input.draft.chartType !== "BarChart" &&
+      input.draft.chartType !== "LineChart" &&
+      input.draft.chartType !== "TimeSeriesChart" &&
+      input.draft.chartType !== "ScatterPlot"
+    ))
   ) {
-    throw new StructuredCreateErrorV2(
-      "writesDisabled",
-      false,
-    );
+    throw new StructuredCreateErrorV2("writesDisabled", false);
   }
 
   const initialState = getState();
 
-  if (
-    !canCreateStructuredContentLocallyV2(
-      menuId,
-      initialState?.api?.ip,
-      input.draft.chartType,
-    )
-  ) {
-    throw new StructuredCreateErrorV2(
-      "writesDisabled",
-      false,
-    );
+  if (!canCreateStructuredInputLocallyV2(
+    menuId,
+    initialState?.api?.ip,
+    input,
+  )) {
+    throw new StructuredCreateErrorV2("writesDisabled", false);
   }
 
   const initial =
@@ -371,11 +399,10 @@ export async function createBackendStructuredContentV2({
 
     return (
       isCurrent() &&
-      input.kind === "chart" &&
-      canCreateStructuredContentLocallyV2(
+      canCreateStructuredInputLocallyV2(
         menuId,
         current.server,
-        input.draft.chartType,
+        input,
       ) &&
       current.isLoggedIn &&
       current.canEdit &&

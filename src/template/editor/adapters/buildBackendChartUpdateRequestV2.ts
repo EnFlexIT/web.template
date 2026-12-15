@@ -1,3 +1,6 @@
+import { buildPropertiesDraftV2, readPropertiesDraftV2, type PropertiesDraft } from "./buildPropertiesDraftV2";
+import { buildTableDraftV2, readTableDraftV2, type TableDraft } from "./buildTableDraftV2";
+import { buildImageDraftV2, type ImageDraft } from "./buildImageDraftV2";
 import {
   buildChartDraftV2,
   type ChartDraft,
@@ -233,6 +236,163 @@ export function buildBackendChartUpdateRequestV2({
     ok: true,
     request: {
       content,
+    },
+  };
+}
+
+export function readBackendImageDraftV2(
+  value: unknown,
+): ImageDraft | null {
+  if (
+    !isRecord(value) ||
+    value.abstractSiteContentType !== "SiteContentImage" ||
+    typeof value.mimeType !== "string" ||
+    typeof value.dataInB64 !== "string"
+  ) {
+    return null;
+  }
+
+  const data = value.dataInB64;
+  const padding = data.endsWith("==") ? 2 : data.endsWith("=") ? 1 : 0;
+
+  const draft: ImageDraft = {
+    name: "image",
+    mimeType: value.mimeType,
+    dataInB64: data,
+    size: data.length * 3 / 4 - padding,
+  };
+
+  return buildImageDraftV2(draft) ? draft : null;
+}
+
+export type BackendStructuredUpdateParamsV2 =
+  Omit<BackendChartUpdateParamsV2, "draft"> & {
+    draft: ChartDraft | ImageDraft | TableDraft | PropertiesDraft;
+  };
+
+export function buildBackendStructuredUpdateRequestV2({
+  elementId,
+  original,
+  draft,
+}: BackendStructuredUpdateParamsV2): BackendChartUpdateResultV2 {
+  if ("chartType" in draft) {
+    return buildBackendChartUpdateRequestV2({
+      elementId, original, draft,
+    });
+  }
+
+  if (!isPositiveId(elementId)) {
+    return { ok: false, reason: "invalidId" };
+  }
+
+  if ("entries" in draft) {
+    if (
+      !isRecord(original) ||
+      original.abstractSiteContentType !== "SiteContentProperties" ||
+      original.uniqueContentId !== elementId
+    ) {
+      return { ok: false, reason: "invalidOriginal" };
+    }
+
+    if (original.editable !== true) {
+      return { ok: false, reason: "notEditable" };
+    }
+
+    if (!readPropertiesDraftV2(original)) {
+      return { ok: false, reason: "invalidOriginal" };
+    }
+
+    let validated: ReturnType<typeof buildPropertiesDraftV2>;
+
+    try {
+      validated = buildPropertiesDraftV2(draft);
+    } catch {
+      return { ok: false, reason: "invalidDraft" };
+    }
+
+    if (!validated) {
+      return { ok: false, reason: "invalidDraft" };
+    }
+
+    return {
+      ok: true,
+      request: {
+        content: {
+          ...original,
+          propertyEntries: validated.propertyEntries,
+        },
+      },
+    };
+  }
+
+  if ("columns" in draft) {
+    if (
+      !isRecord(original) ||
+      original.abstractSiteContentType !== "SiteContentTableWithValues" ||
+      original.uniqueContentId !== elementId
+    ) {
+      return { ok: false, reason: "invalidOriginal" };
+    }
+
+    if (original.editable !== true) {
+      return { ok: false, reason: "notEditable" };
+    }
+
+    if (!readTableDraftV2(original)) {
+      return { ok: false, reason: "invalidOriginal" };
+    }
+
+    let validated: ReturnType<typeof buildTableDraftV2>;
+
+    try {
+      validated = buildTableDraftV2(draft);
+    } catch {
+      return { ok: false, reason: "invalidDraft" };
+    }
+
+    if (!validated) {
+      return { ok: false, reason: "invalidDraft" };
+    }
+
+    return {
+      ok: true,
+      request: {
+        content: {
+          ...original,
+          header: validated.header,
+          dataType: validated.dataType,
+          data: validated.data,
+        },
+      },
+    };
+  }
+
+  if (
+    !isRecord(original) ||
+    original.abstractSiteContentType !== "SiteContentImage" ||
+    original.uniqueContentId !== elementId
+  ) {
+    return { ok: false, reason: "invalidOriginal" };
+  }
+
+  if (original.editable !== true) {
+    return { ok: false, reason: "notEditable" };
+  }
+
+  const validated = buildImageDraftV2(draft);
+
+  if (!validated) {
+    return { ok: false, reason: "invalidDraft" };
+  }
+
+  return {
+    ok: true,
+    request: {
+      content: {
+        ...original,
+        mimeType: validated.mimeType,
+        dataInB64: validated.dataInB64,
+      },
     },
   };
 }

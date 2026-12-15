@@ -231,7 +231,7 @@
       "removeSuccess":  "Die Content-Zuordnung wurde erfolgreich entfernt und überprüft. Die Backend-Ansichten werden aktualisiert.",
       "removeUncertain":  "Entfernen nicht bestätigt. Bitte Backend-Inhalte prüfen und nicht automatisch erneut entfernen.",
       "removing":  "Inhalt wird entfernt. Bitte warten.",
-      "confirmRemoval":  "Inhalt #{{id}} wirklich aus diesem Menü entfernen?",
+      "confirmRemoval": "Inhalt entfernen?",
       "removeWarning":  "Achtung: Falls dieser Inhalt keinem weiteren Menü zugeordnet ist, kann das Backend ihn vollständig löschen. Diese Aktion lässt sich nicht automatisch rückgängig machen.",
       "confirmRemove":  "Entfernen bestätigen",
       "addText":  "Neuer Text",

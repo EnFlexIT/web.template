@@ -32,6 +32,11 @@ import {
 } from "../adapters/buildPropertiesDraftV2";
 
 interface Props {
+  initialDraft?: PropertiesDraft;
+  saveAvailable?: boolean;
+  onExistingPreviewChange?: (
+    content: ReturnType<typeof buildPropertiesDraftV2>,
+  ) => void;
   menuId: number;
   disabled?: boolean;
   onSaveDraftChange?: (
@@ -42,6 +47,9 @@ interface Props {
 export function BackendPropertiesDraftV2({
   menuId,
   disabled = false,
+  initialDraft,
+  saveAvailable = false,
+  onExistingPreviewChange,
   onSaveDraftChange,
 }: Props) {
   const { t } = useTranslation(["Editor"]);
@@ -51,10 +59,12 @@ export function BackendPropertiesDraftV2({
     useBackendLiveContent();
 
   const [draft, setDraft] = useState<PropertiesDraft>(
-    createPropertiesDraftV2,
+    () => initialDraft ?? createPropertiesDraftV2(),
   );
 
-  const nextId = useRef(6);
+  const nextId = useRef(
+    Math.max(0, ...draft.entries.map(entry => entry.id)) + 1,
+  );
 
   const content = useMemo(
     () => buildPropertiesDraftV2(draft),
@@ -81,6 +91,11 @@ export function BackendPropertiesDraftV2({
   }, [menuId, onSaveDraftChange]);
 
   useEffect(() => {
+    if (onExistingPreviewChange) {
+      if (!disabled) onExistingPreviewChange(content);
+      return;
+    }
+
     setLiveStructuredDraft?.(
       menuId,
       disabled
@@ -91,14 +106,17 @@ export function BackendPropertiesDraftV2({
     menuId,
     content,
     disabled,
+    onExistingPreviewChange,
     setLiveStructuredDraft,
   ]);
 
   useEffect(() => {
     return () => {
-      setLiveStructuredDraft?.(menuId, null);
+      if (!onExistingPreviewChange) {
+        setLiveStructuredDraft?.(menuId, null);
+      }
     };
-  }, [menuId, setLiveStructuredDraft]);
+  }, [menuId, setLiveStructuredDraft, onExistingPreviewChange]);
 
   const tr = (key: string) =>
     t(`backendContent.propertiesDraft.${key}`);
@@ -363,7 +381,7 @@ export function BackendPropertiesDraftV2({
         <BackendDisplayContentV2 content={content} />
       )}
 
-      <ThemedText>{tr("saveUnavailable")}</ThemedText>
+      {!saveAvailable && <ThemedText>{tr("saveUnavailable")}</ThemedText>}
     </View>
   );
 }

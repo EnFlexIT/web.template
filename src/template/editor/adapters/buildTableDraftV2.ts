@@ -218,3 +218,55 @@ export function buildTableDraftV2(
     ? content
     : null;
 }
+
+export function readTableDraftV2(
+  value: unknown,
+): TableDraft | null {
+  if (
+    typeof value !== "object" ||
+    value === null ||
+    Array.isArray(value)
+  ) {
+    return null;
+  }
+
+  const original = value as Record<string, unknown>;
+
+  if (
+    original.abstractSiteContentType !== "SiteContentTableWithValues"
+  ) {
+    return null;
+  }
+
+  const { header, dataType, data } = original;
+
+  if (
+    !Array.isArray(header) ||
+    !Array.isArray(dataType) ||
+    !Array.isArray(data) ||
+    header.length !== dataType.length ||
+    header.some(name => typeof name !== "string") ||
+    dataType.some(type => !TABLE_VALUE_TYPES.includes(type)) ||
+    data.some(row =>
+      !Array.isArray(row) ||
+      row.length !== header.length ||
+      row.some(cell => typeof cell !== "string")
+    )
+  ) {
+    return null;
+  }
+
+  const draft: TableDraft = {
+    columns: header.map((name, index) => ({
+      id: index + 1,
+      name,
+      type: dataType[index] as TableValueType,
+    })),
+    rows: data.map((values, index) => ({
+      id: index + 1,
+      values: [...values],
+    })),
+  };
+
+  return buildTableDraftV2(draft) ? draft : null;
+}

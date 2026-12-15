@@ -7,8 +7,8 @@ import type {
 } from "@/template/state/store/templateStoreTypes";
 
 import {
-  buildBackendChartUpdateRequestV2,
-  type BackendChartUpdateParamsV2,
+  buildBackendStructuredUpdateRequestV2,
+  type BackendStructuredUpdateParamsV2,
 } from "./buildBackendChartUpdateRequestV2";
 
 import {
@@ -19,6 +19,7 @@ import {
 // Requires verification against the real backend contract.
 import {
   canTestStructuredWriteV2,
+  canTestStructuredWriteTargetV2,
 } from "./structuredContentWritePolicyV2";
 
 import {
@@ -41,6 +42,20 @@ export function canUpdateStructuredChartLocallyV2(
     chartType,
   });
 }
+
+export function canUpdateStructuredTargetLocallyV2(
+  menuId: number,
+  server: unknown,
+): boolean {
+  return canTestStructuredWriteTargetV2({
+    development: __DEV__,
+    menuId,
+    server,
+  });
+}
+
+export const canUpdateStructuredImageLocallyV2 =
+  canUpdateStructuredTargetLocallyV2;
 
 type ChartUpdateRequestV2 = {
   content: Record<string, unknown>;
@@ -77,7 +92,7 @@ export interface ChartUpdateClientV2 {
 }
 
 interface ExecuteChartUpdateParamsV2
-  extends BackendChartUpdateParamsV2 {
+  extends BackendStructuredUpdateParamsV2 {
   client: ChartUpdateClientV2;
   isCurrentAndWritable: () => boolean;
   onWriteStarted?: () => void;
@@ -203,7 +218,7 @@ export async function executeBackendChartUpdateV2({
     const originalSnapshot = jsonSnapshot(original);
 
     const prepared =
-      buildBackendChartUpdateRequestV2({
+      buildBackendStructuredUpdateRequestV2({
         elementId,
         original: originalSnapshot,
         draft,
@@ -291,7 +306,7 @@ export async function executeBackendChartUpdateV2({
 }
 
 export interface SaveBackendChartParamsV2
-  extends BackendChartUpdateParamsV2 {
+  extends BackendStructuredUpdateParamsV2 {
   menuId?: number;
   getState: () => TemplateRootState;
   isCurrent: () => boolean;
@@ -312,12 +327,24 @@ export async function saveBackendChartWithConflictCheckV2({
   isCurrent,
   onWriteStarted,
 }: SaveBackendChartParamsV2): Promise<void> {
+  const isLocalStructured = !("chartType" in draft);
+
   if (
     !__DEV__ ||
-    menuId !== 10003 ||
+    typeof menuId !== "number" ||
     (
-      draft.chartType !== "PieChart" &&
-      draft.chartType !== "BarChart"
+      isLocalStructured
+        ? (!Number.isSafeInteger(menuId) || menuId <= 0)
+        : (
+          (!Number.isSafeInteger(menuId) || menuId <= 0) ||
+          (
+            draft.chartType !== "PieChart" &&
+      draft.chartType !== "BarChart" &&
+      draft.chartType !== "LineChart" &&
+      draft.chartType !== "TimeSeriesChart" &&
+      draft.chartType !== "ScatterPlot"
+          )
+        )
     )
   ) {
     throw new ChartUpdateErrorV2(
@@ -329,11 +356,13 @@ export async function saveBackendChartWithConflictCheckV2({
   const initialState = getState();
 
   if (
-    !canUpdateStructuredChartLocallyV2(
-      menuId,
-      initialState.api.ip,
-      draft.chartType,
-    )
+    !(isLocalStructured
+      ? canUpdateStructuredImageLocallyV2(
+          menuId, initialState.api.ip,
+        )
+      : canUpdateStructuredChartLocallyV2(
+          menuId, initialState.api.ip, draft.chartType,
+        ))
   ) {
     throw new ChartUpdateErrorV2(
       "writesDisabled",
@@ -356,11 +385,11 @@ export async function saveBackendChartWithConflictCheckV2({
 
     return (
       isCurrent() &&
-      canUpdateStructuredChartLocallyV2(
-        menuId,
-        current.server,
-        draft.chartType,
-      ) &&
+      (isLocalStructured
+        ? canUpdateStructuredImageLocallyV2(menuId, current.server)
+        : canUpdateStructuredChartLocallyV2(
+            menuId, current.server, draft.chartType,
+          )) &&
       current.isLoggedIn &&
       current.canEdit &&
       !current.isLoggingOut &&

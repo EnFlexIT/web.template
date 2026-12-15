@@ -231,7 +231,7 @@
       "removeSuccess":  "The content assignment was successfully removed and verified. Backend views are being refreshed.",
       "removeUncertain":  "Removal could not be verified. Check backend content and do not retry automatically.",
       "removing":  "Removing content...",
-      "confirmRemoval":  "Remove content #{{id}} from this menu?",
+      "confirmRemoval": "Remove content?",
       "removeWarning":  "Warning: If this content is not assigned to another menu, the backend may delete it permanently. This operation cannot be undone automatically.",
       "confirmRemove":  "Confirm removal",
       "addText":  "New text",

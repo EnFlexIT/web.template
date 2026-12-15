@@ -1,3 +1,10 @@
+import { BaseModal } from "@/template/components/design-system/ui-elements/BaseModal";
+import { BackendPropertiesDraftV2 } from "../components/BackendPropertiesDraftV2";
+import { buildPropertiesDraftV2, readPropertiesDraftV2, type PropertiesDraft } from "../adapters/buildPropertiesDraftV2";
+import { BackendTableDraftV2 } from "../components/BackendTableDraftV2";
+import { buildTableDraftV2, readTableDraftV2, type TableDraft } from "../adapters/buildTableDraftV2";
+import { BackendImageDraftV2 } from "../components/BackendImageDraftV2";
+import { buildImageDraftV2, type ImageDraft } from "../adapters/buildImageDraftV2";
 import { BackendContentTransferV2 } from "../components/BackendContentTransferV2";
 import { useTranslation } from "react-i18next";
 import React, {
@@ -40,6 +47,7 @@ import {
 
 import {
   executeBackendContentRemovalV2,
+  canRemoveBackendContentV2,
   BackendContentRemovalError,
 } from "../adapters/executeBackendContentRemovalV2";
 
@@ -71,13 +79,15 @@ import { BackendChartDraftV2 } from "../components/BackendChartDraftV2";
 import { readChartDraftV2 } from "../adapters/readChartDraftV2";
 
 import {
-  buildBackendChartUpdateRequestV2,
+  buildBackendStructuredUpdateRequestV2,
+  readBackendImageDraftV2,
 } from "../adapters/buildBackendChartUpdateRequestV2";
 
 import {
   saveBackendChartWithConflictCheckV2,
   ChartUpdateErrorV2,
   canUpdateStructuredChartLocallyV2,
+  canUpdateStructuredTargetLocallyV2,
 } from "../adapters/saveBackendChartWithConflictCheckV2";
 
 import {
@@ -337,7 +347,7 @@ export function BackendMenuContentScreenV2({
   const [existingChartEdit, setExistingChartEdit] = useState<{
     scopeKey: string;
     elementId: number;
-    draft: ChartDraft;
+    draft: ChartDraft | ImageDraft | TableDraft | PropertiesDraft;
     original: unknown;
   } | null>(null);
 
@@ -358,7 +368,7 @@ export function BackendMenuContentScreenV2({
     useState(false);
 
   const [existingSaveDraft, setExistingSaveDraft] =
-    useState<ChartDraft | null>(null);
+    useState<ChartDraft | ImageDraft | TableDraft | PropertiesDraft | null>(null);
 
   useLayoutEffect(() => {
     setChartSaveMessage("");
@@ -383,7 +393,13 @@ export function BackendMenuContentScreenV2({
       block.backendContentId === existingChartEdit.elementId &&
       block.kind !== "text" &&
       block.original.editable === true &&
-      readChartDraftV2(block.original) !== null
+      ("chartType" in existingChartEdit.draft
+        ? readChartDraftV2(block.original) !== null
+        : "columns" in existingChartEdit.draft
+          ? readTableDraftV2(block.original) !== null
+          : "entries" in existingChartEdit.draft
+            ? readPropertiesDraftV2(block.original) !== null
+            : readBackendImageDraftV2(block.original) !== null)
     )
       ? existingChartEdit
       : null;
@@ -447,7 +463,7 @@ export function BackendMenuContentScreenV2({
   );
 
   const receiveExistingSaveDraft = useCallback(
-    (draft: ChartDraft | null) => {
+    (draft: ChartDraft | ImageDraft | TableDraft | PropertiesDraft | null) => {
       const session = existingChartEdit;
 
       if (
@@ -465,18 +481,90 @@ export function BackendMenuContentScreenV2({
     [existingChartEdit],
   );
 
+  const publishExistingImage = useCallback(
+    (content: ReturnType<typeof buildImageDraftV2>) => {
+      const session = existingChartEdit;
+
+      if (
+        !session ||
+        "chartType" in session.draft ||
+        existingChartEditRef.current !== session ||
+        currentMoveScopeRef.current !== session.scopeKey ||
+        !screenMountedRef.current
+      ) {
+        return;
+      }
+
+      setLiveStructuredDraft?.(menuId, {
+        kind: "image",
+        elementId: session.elementId,
+        content,
+      });
+    },
+    [existingChartEdit, menuId, setLiveStructuredDraft],
+  );
+
+  const publishExistingTable = useCallback(
+    (content: ReturnType<typeof buildTableDraftV2>) => {
+      const session = existingChartEdit;
+
+      if (
+        !session ||
+        !("columns" in session.draft) ||
+        existingChartEditRef.current !== session ||
+        currentMoveScopeRef.current !== session.scopeKey ||
+        !screenMountedRef.current
+      ) {
+        return;
+      }
+
+      setLiveStructuredDraft?.(menuId, {
+        kind: "table",
+        elementId: session.elementId,
+        content,
+      });
+    },
+    [existingChartEdit, menuId, setLiveStructuredDraft],
+  );
+
+  const publishExistingProperties = useCallback(
+    (content: ReturnType<typeof buildPropertiesDraftV2>) => {
+      const session = existingChartEdit;
+
+      if (
+        !session ||
+        !("entries" in session.draft) ||
+        existingChartEditRef.current !== session ||
+        currentMoveScopeRef.current !== session.scopeKey ||
+        !screenMountedRef.current
+      ) {
+        return;
+      }
+
+      setLiveStructuredDraft?.(menuId, {
+        kind: "properties",
+        elementId: session.elementId,
+        content,
+      });
+    },
+    [existingChartEdit, menuId, setLiveStructuredDraft],
+  );
+
   const existingUpdateAvailable =
     activeExistingChart !== null &&
-    canUpdateStructuredChartLocallyV2(
-      menuId,
-      getState().api?.ip,
-      activeExistingChart.draft.chartType,
-    );
+    ("chartType" in activeExistingChart.draft
+      ? canUpdateStructuredChartLocallyV2(
+          menuId, getState().api?.ip,
+          activeExistingChart.draft.chartType,
+        )
+      : canUpdateStructuredTargetLocallyV2(
+          menuId, getState().api?.ip,
+        ));
 
   const existingUpdateValid =
     activeExistingChart !== null &&
     existingSaveDraft !== null &&
-    buildBackendChartUpdateRequestV2({
+    buildBackendStructuredUpdateRequestV2({
       elementId: activeExistingChart.elementId,
       original: activeExistingChart.original,
       draft: existingSaveDraft,
@@ -1114,9 +1202,7 @@ export function BackendMenuContentScreenV2({
     );
 
     if (
-      !block ||
-      block.kind !== "text" ||
-      !block.editable
+      !canRemoveBackendContentV2(block)
     ) {
       return;
     }
@@ -1135,6 +1221,21 @@ export function BackendMenuContentScreenV2({
   };
 
   const confirmRemoval = async () => {
+    if (__DEV__) console.info("[Removal] Confirmation received");
+
+    const reportAbort = (reason: string) => {
+      if (__DEV__) console.warn("[Removal]", reason);
+
+      if (
+        screenMountedRef.current &&
+        currentMoveScopeRef.current === scopeKey &&
+        !removeBusyRef.current
+      ) {
+        setPendingRemoval(null);
+        setRemoveMessage("backendContent.removeAborted");
+      }
+    };
+
     if (
       !screenMountedRef.current ||
       !editorMode ||
@@ -1174,9 +1275,7 @@ export function BackendMenuContentScreenV2({
     );
 
     if (
-      !block ||
-      block.kind !== "text" ||
-      !block.editable
+      !canRemoveBackendContentV2(block)
     ) {
       setPendingRemoval(null);
       return;
@@ -1205,14 +1304,20 @@ export function BackendMenuContentScreenV2({
       );
     };
 
-    if (!isSessionCurrent()) return;
+    if (!isSessionCurrent()) {
+      reportAbort("Session or permission check failed");
+      return;
+    }
 
     const token = beginOperation(
       "remove",
       [menuId],
     );
 
-    if (token === null) return;
+    if (token === null) {
+      reportAbort("Operation could not be started");
+      return;
+    }
 
     const isCurrent = () =>
       isSessionCurrent() &&
@@ -1227,6 +1332,8 @@ export function BackendMenuContentScreenV2({
     setRemoveMessage("");
 
     try {
+      if (__DEV__) console.info("[Removal] Starting preflight");
+
       await executeBackendContentRemovalV2({
         elementId: pending.elementId,
         original: blocks,
@@ -1245,6 +1352,7 @@ export function BackendMenuContentScreenV2({
           }
 
           writeStarted = true;
+          if (__DEV__) console.info("[Removal] Sending API request");
 
           return removeBackendContentAssignmentFromStoreV2({
             menuId,
@@ -1256,6 +1364,7 @@ export function BackendMenuContentScreenV2({
       });
 
       outcome = "verified";
+      if (__DEV__) console.info("[Removal] Backend removal verified");
 
       if (!isCurrent()) {
         return;
@@ -1275,6 +1384,12 @@ export function BackendMenuContentScreenV2({
         "backendContent.removeSuccess",
       );
     } catch (error: unknown) {
+      if (__DEV__) {
+        console.warn(
+          "[Removal] Failed:",
+          error instanceof Error ? error.message : "Unknown error"
+        );
+      }
       if (!isCurrent()) {
         return;
       }
@@ -1365,6 +1480,30 @@ export function BackendMenuContentScreenV2({
           </ThemedText>
         )}
 
+        {editorMode &&
+          !existingChartEdit &&
+          canMove &&
+          ready &&
+          !loading &&
+          !moving &&
+          !removing &&
+          !hasLocalReorder && (
+          <View style={{ gap: 8 }}>
+
+          <BackendNewTextDraftV2
+            enableContentSelection
+            key={scopeKey}
+            menuId={menuId}
+            position={blocks.length + 1}
+            getState={getState}
+            onSaved={async () => {
+                        await reload();
+                        requestRefresh(menuId);
+                      }}
+          />
+          </View>
+        )}
+
         <View
           style={editorMode ? {
             padding: 14,
@@ -1423,6 +1562,7 @@ export function BackendMenuContentScreenV2({
         {editorMode &&
           activeExistingChart && (
           <View style={{ gap: 12 }}>
+            {"chartType" in activeExistingChart.draft ? (
             <BackendChartDraftV2
               key={`${scopeKey}|existing-chart|${activeExistingChart.elementId}`}
               chartType={activeExistingChart.draft.chartType}
@@ -1434,6 +1574,37 @@ export function BackendMenuContentScreenV2({
               saveAvailable={existingUpdateAvailable}
               onSaveDraftChange={receiveExistingSaveDraft}
             />
+            ) : "entries" in activeExistingChart.draft ? (
+              <BackendPropertiesDraftV2
+                key={activeExistingChart.elementId}
+                menuId={menuId}
+                initialDraft={activeExistingChart.draft}
+                disabled={operationBlocked || chartSaving}
+                saveAvailable={existingUpdateAvailable}
+                onExistingPreviewChange={publishExistingProperties}
+                onSaveDraftChange={receiveExistingSaveDraft}
+              />
+            ) : "columns" in activeExistingChart.draft ? (
+              <BackendTableDraftV2
+                key={activeExistingChart.elementId}
+                menuId={menuId}
+                initialDraft={activeExistingChart.draft}
+                disabled={operationBlocked || chartSaving}
+                saveAvailable={existingUpdateAvailable}
+                onExistingPreviewChange={publishExistingTable}
+                onSaveDraftChange={receiveExistingSaveDraft}
+              />
+            ) : (
+              <BackendImageDraftV2
+                key={activeExistingChart.elementId}
+                menuId={menuId}
+                initialDraft={activeExistingChart.draft}
+                disabled={operationBlocked || chartSaving}
+                saveAvailable={existingUpdateAvailable}
+                onExistingPreviewChange={publishExistingImage}
+                onSaveDraftChange={receiveExistingSaveDraft}
+              />
+            )}
 
             <ActionButton
               label={
@@ -1478,29 +1649,7 @@ export function BackendMenuContentScreenV2({
           </View>
         )}
 
-        {editorMode &&
-          !existingChartEdit &&
-          canMove &&
-          ready &&
-          !loading &&
-          !moving &&
-          !removing &&
-          !hasLocalReorder && (
-          <View style={{ gap: 8 }}>
 
-          <BackendNewTextDraftV2
-            enableContentSelection
-            key={scopeKey}
-            menuId={menuId}
-            position={blocks.length + 1}
-            getState={getState}
-            onSaved={async () => {
-                        await reload();
-                        requestRefresh(menuId);
-                      }}
-          />
-          </View>
-        )}
 
         {loading && (
           <ThemedText>{t("backendContent.loading")}</ThemedText>
@@ -1575,16 +1724,14 @@ export function BackendMenuContentScreenV2({
          !removing &&
          pendingRemoval.scopeKey === scopeKey &&
          ready && (
-          <View
-            style={{
-              gap: 10,
-              padding: 12,
-              borderWidth: 1,
-              borderColor: "#c88",
-            }}
+          <BaseModal
+            visible={true}
+            onClose={() => setPendingRemoval(null)}
+            width={520}
           >
-            <ThemedText style={{ fontWeight: "600" }}>
-              {t("backendContent.confirmRemoval", { id: pendingRemoval.elementId })}
+          <View style={{ gap: 16 }}>
+            <ThemedText style={{ fontSize: 19, fontWeight: "600" }}>
+              {t("backendContent.confirmRemoval")}
             </ThemedText>
 
             <ThemedText>{t("backendContent.removeWarning")}</ThemedText>
@@ -1609,6 +1756,7 @@ export function BackendMenuContentScreenV2({
               />
             </View>
           </View>
+          </BaseModal>
         )}
 
         {desktopEditorMode && hasLocalReorder && !moving && !removing && (
@@ -1743,6 +1891,27 @@ export function BackendMenuContentScreenV2({
             const isChart =
               block.original.abstractSiteContentType === "SiteContentChart";
 
+            const isImage =
+              block.original.abstractSiteContentType === "SiteContentImage";
+
+            const isTable =
+              block.original.abstractSiteContentType === "SiteContentTableWithValues";
+
+            const isProperties =
+              block.original.abstractSiteContentType === "SiteContentProperties";
+
+            const importedProperties = isProperties
+              ? readPropertiesDraftV2(block.original)
+              : null;
+
+            const importedTable = isTable
+              ? readTableDraftV2(block.original)
+              : null;
+
+            const importedImage = isImage
+              ? readBackendImageDraftV2(block.original)
+              : null;
+
             const importedChart = isChart
               ? readChartDraftV2(block.original)
               : null;
@@ -1752,7 +1921,10 @@ export function BackendMenuContentScreenV2({
 
             const matchingPreview =
               liveStructuredDraft?.elementId === block.backendContentId &&
-              liveStructuredDraft.kind === "chart"
+              (liveStructuredDraft.kind === "chart" ||
+                liveStructuredDraft.kind === "image" ||
+                liveStructuredDraft.kind === "table" ||
+                liveStructuredDraft.kind === "properties")
                 ? liveStructuredDraft
                 : null;
 
@@ -1762,7 +1934,6 @@ export function BackendMenuContentScreenV2({
 
             if (!editorMode) {
               const selectable =
-                isChart &&
                 desktopSelectionEnabled &&
                 canMove &&
                 !previewOnly &&
@@ -1774,8 +1945,8 @@ export function BackendMenuContentScreenV2({
                   style={{
                     width: "100%",
                     minWidth: 0,
-                    padding: isChart ? 10 : 0,
-                    borderWidth: isChart ? 2 : 0,
+                    padding: isChart || selectable || selected ? 10 : 0,
+                    borderWidth: isChart || selectable || selected ? 2 : 0,
                     borderRadius: 6,
                     borderColor: selected
                       ? "#3884d6"
@@ -1784,7 +1955,7 @@ export function BackendMenuContentScreenV2({
                 >
                   <Pressable
                     testID={`backend-preview-select-${block.backendContentId}`}
-                    accessibilityRole={isChart ? "button" : undefined}
+                    accessibilityRole={selectable ? "button" : undefined}
                     accessibilityLabel={isChart
                       ? t("backendContent.selectChart", {
                           id: block.backendContentId,
@@ -1835,8 +2006,9 @@ export function BackendMenuContentScreenV2({
             }
 
             const canEditChart =
-              isChart &&
-              importedChart !== null &&
+              (importedChart !== null ||
+                importedImage !== null ||
+                importedTable !== null || importedProperties !== null) &&
               block.original.editable === true &&
               desktopEditorMode &&
               canMove &&
@@ -1862,48 +2034,19 @@ export function BackendMenuContentScreenV2({
                       ? t("backendContent.chartContent", {
                           id: block.backendContentId,
                         })
-                      : t("backendContent.unsupportedType")}
+                      : isImage
+                        ? t("backendContent.imageDraft.title")
+                        : isTable
+                          ? t("backendContent.tableDraft.title")
+                          : isProperties
+                            ? t("backendContent.propertiesDraft.title")
+                            : t("backendContent.unsupportedType")}
                   </ThemedText>
 
-                  {isChart && (
-                    <ActionButton
-                      icon="edit"
-                      iconSize={18}
-                      tooltip={t("backendContent.editSelectedChart")}
-                      variant="secondary"
-                      disabled={!canEditChart}
-                      onPress={() => {
-                        if (!canEditChart || !importedChart) {
-                          return;
-                        }
 
-                        const session = {
-                          scopeKey,
-                          elementId: block.backendContentId,
-                          draft: importedChart,
-                          original: JSON.parse(
-                            JSON.stringify(block.original),
-                          ) as unknown,
-                        };
-
-                        setChartSaveMessage("");
-                        setChartSaveLocked(false);
-                        setExistingSaveDraft(null);
-                        existingChartEditRef.current = session;
-
-                        setLiveStructuredDraft?.(menuId, {
-                          kind: "chart",
-                          elementId: session.elementId,
-                          content: buildChartDraftV2(session.draft),
-                        });
-
-                        setExistingChartEdit(session);
-                      }}
-                    />
-                  )}
                 </View>
 
-                {isChart && block.original.editable !== true && (
+                {(isChart || isImage || isTable || isProperties) && block.original.editable !== true && (
                   <ThemedText>
                     {t("backendContent.notEditable")}
                   </ThemedText>
@@ -1915,7 +2058,100 @@ export function BackendMenuContentScreenV2({
                   </ThemedText>
                 )}
 
-                {renderMoveActions(block.backendContentId, index)}
+                <View style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                  gap: 8,
+                }}>
+                  {(isChart || isImage || isTable || isProperties) && (
+                    <ActionButton
+                      icon="edit"
+                      iconSize={18}
+                      tooltip={t(
+                        isImage
+                          ? "backendContent.imageDraft.replace"
+                          : isTable
+                            ? "backendContent.tableDraft.title"
+                            : isProperties
+                              ? "backendContent.propertiesDraft.title"
+                              : "backendContent.editSelectedChart"
+                      )}
+                      variant="secondary"
+                      disabled={!canEditChart}
+                      onPress={() => {
+                        const imported = importedChart ?? importedImage ?? importedTable ?? importedProperties;
+                        if (!canEditChart || !imported) {
+                          return;
+                        }
+
+                        const session = {
+                          scopeKey,
+                          elementId: block.backendContentId,
+                          draft: imported,
+                          original: JSON.parse(
+                            JSON.stringify(block.original),
+                          ) as unknown,
+                        };
+
+                        setChartSaveMessage("");
+                        setChartSaveLocked(false);
+                        setExistingSaveDraft(null);
+                        existingChartEditRef.current = session;
+
+                        if ("chartType" in session.draft) {
+                          setLiveStructuredDraft?.(menuId, {
+                            kind: "chart",
+                            elementId: session.elementId,
+                            content: buildChartDraftV2(session.draft),
+                          });
+                        } else if ("entries" in session.draft) {
+                          setLiveStructuredDraft?.(menuId, {
+                            kind: "properties",
+                            elementId: session.elementId,
+                            content: buildPropertiesDraftV2(session.draft),
+                          });
+                        } else if ("columns" in session.draft) {
+                          setLiveStructuredDraft?.(menuId, {
+                            kind: "table",
+                            elementId: session.elementId,
+                            content: buildTableDraftV2(session.draft),
+                          });
+                        } else {
+                          setLiveStructuredDraft?.(menuId, {
+                            kind: "image",
+                            elementId: session.elementId,
+                            content: buildImageDraftV2(session.draft),
+                          });
+                        }
+
+                        setExistingChartEdit(session);
+                      }}
+                    />
+                  )}
+                {renderMoveActions(block.backendContentId, index, true)}
+
+                  {canMove && !removing && !moving && (
+                    <ActionButton
+                      icon="delete"
+                      iconSize={18}
+                      tooltip={t(
+                        canRemoveBackendContentV2(block)
+                          ? "backendContent.remove"
+                          : "backendContent.removeLocked"
+                      )}
+                      disabled={
+                        operationBlocked ||
+                        !canRemoveBackendContentV2(block) ||
+                        hasLocalReorder
+                      }
+                      variant="secondary"
+                      onPress={() =>
+                        requestRemoval(block.backendContentId)
+                      }
+                    />
+                  )}
+                </View>
               </View>
             );
           }
@@ -1994,21 +2230,7 @@ export function BackendMenuContentScreenV2({
                     {!desktopEditorMode && (expanded ? "▲" : "▼")}
                   </ThemedText>
                 </Pressable>
-                {desktopEditorMode && (
-                  <ActionButton
-                    icon="edit"
-                    iconSize={18}
-                    tooltip={t("backendContent.editSelectedText")}
-                    variant="secondary"
-                    disabled={!block.editable || !isHtml}
-                    onPress={() =>
-                      setDesktopEditRequest(previous => ({
-                        elementId: block.backendContentId,
-                        version: (previous?.version ?? 0) + 1,
-                      }))
-                    }
-                  />
-                )}
+
                 </View>
 
               {editorMode && (
@@ -2060,6 +2282,21 @@ export function BackendMenuContentScreenV2({
                   flexWrap: "wrap",
                   gap: 8,
                 }}>
+                {desktopEditorMode && (
+                  <ActionButton
+                    icon="edit"
+                    iconSize={18}
+                    tooltip={t("backendContent.editSelectedText")}
+                    variant="secondary"
+                    disabled={!block.editable || !isHtml}
+                    onPress={() =>
+                      setDesktopEditRequest(previous => ({
+                        elementId: block.backendContentId,
+                        version: (previous?.version ?? 0) + 1,
+                      }))
+                    }
+                  />
+                )}
                 {renderMoveActions(block.backendContentId, index, true)}
 
                 {canMove &&

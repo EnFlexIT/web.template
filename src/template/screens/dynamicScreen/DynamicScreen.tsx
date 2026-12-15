@@ -1,3 +1,4 @@
+import { useBackendLiveContent } from "@/template/editor/context/BackendContentLivePreviewContext";
 import { Card } from "@/template/components/design-system/ui-elements/Card";
 
 import { useStore } from "react-redux";
@@ -60,6 +61,7 @@ export function DynamicScreen({
   node,
 }: DynamicScreenProps) {
   const store = useStore();
+  const { refreshVersion } = useBackendLiveContent();
 
   // JWT rotation replaces API clients, but must not reload this screen.
   // Login/server changes still invalidate the current content request.
@@ -221,7 +223,7 @@ export function DynamicScreen({
     return () => {
       alive = false;
     };
-  }, [
+  }, [refreshVersion,
     enabled,
     canLoad,
     store,

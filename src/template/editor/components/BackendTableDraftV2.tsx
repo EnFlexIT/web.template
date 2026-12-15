@@ -30,6 +30,11 @@ import {
 } from "../adapters/buildTableDraftV2";
 
 interface Props {
+  initialDraft?: TableDraft;
+  onExistingPreviewChange?: (
+    content: ReturnType<typeof buildTableDraftV2>,
+  ) => void;
+  saveAvailable?: boolean;
   menuId: number;
   disabled?: boolean;
   onSaveDraftChange?: (
@@ -38,6 +43,9 @@ interface Props {
 }
 
 export function BackendTableDraftV2({
+  saveAvailable = false,
+  initialDraft,
+  onExistingPreviewChange,
   menuId,
   disabled = false,
   onSaveDraftChange,
@@ -49,11 +57,16 @@ export function BackendTableDraftV2({
     useBackendLiveContent();
 
   const [draft, setDraft] = useState<TableDraft>(
-    createTableDraftV2,
+    () => initialDraft ?? createTableDraftV2(),
   );
 
-  const nextColumn = useRef(4);
-  const nextRow = useRef(3);
+  const nextColumn = useRef(
+    Math.max(0, ...draft.columns.map(column => column.id)) + 1,
+  );
+
+  const nextRow = useRef(
+    Math.max(0, ...draft.rows.map(row => row.id)) + 1,
+  );
 
   const content = useMemo(
     () => buildTableDraftV2(draft),
@@ -80,6 +93,11 @@ export function BackendTableDraftV2({
   }, [menuId, onSaveDraftChange]);
 
   useEffect(() => {
+    if (onExistingPreviewChange) {
+      if (!disabled) onExistingPreviewChange(content);
+      return;
+    }
+
     setLiveStructuredDraft?.(
       menuId,
       disabled
@@ -90,14 +108,17 @@ export function BackendTableDraftV2({
     menuId,
     content,
     disabled,
+    onExistingPreviewChange,
     setLiveStructuredDraft,
   ]);
 
   useEffect(() => {
     return () => {
-      setLiveStructuredDraft?.(menuId, null);
+      if (!onExistingPreviewChange) {
+        setLiveStructuredDraft?.(menuId, null);
+      }
     };
-  }, [menuId, setLiveStructuredDraft]);
+  }, [menuId, setLiveStructuredDraft, onExistingPreviewChange]);
 
   const tr = (key: string) =>
     t(`backendContent.tableDraft.${key}`);
@@ -507,7 +528,7 @@ export function BackendTableDraftV2({
         <BackendDisplayContentV2 content={content} />
       )}
 
-      <ThemedText>{tr("saveUnavailable")}</ThemedText>
+      {!saveAvailable && <ThemedText>{tr("saveUnavailable")}</ThemedText>}
     </View>
   );
 }

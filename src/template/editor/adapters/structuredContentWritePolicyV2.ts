@@ -22,12 +22,36 @@ export function canTestStructuredWriteV2({
 }: StructuredWritePolicyParamsV2): boolean {
   if (
     development !== true ||
-    menuId !== 10003 ||
+    (!Number.isSafeInteger(menuId) || menuId <= 0) ||
     contentType !== "SiteContentChart" ||
     (
       chartType !== "PieChart" &&
-      chartType !== "BarChart"
+      chartType !== "BarChart" &&
+      chartType !== "LineChart" &&
+      chartType !== "TimeSeriesChart" &&
+      chartType !== "ScatterPlot"
     ) ||
+    typeof server !== "string"
+  ) {
+    return false;
+  }
+
+  return canTestStructuredWriteTargetV2({ development, server, menuId });
+}
+
+/** Local acceptance target; never replaces backend authorization. */
+export function canTestStructuredWriteTargetV2({
+  development,
+  server,
+  menuId,
+}: Pick<
+  StructuredWritePolicyParamsV2,
+  "development" | "server" | "menuId"
+>): boolean {
+  if (
+    development !== true ||
+    !Number.isSafeInteger(menuId) ||
+    menuId <= 0 ||
     typeof server !== "string"
   ) {
     return false;

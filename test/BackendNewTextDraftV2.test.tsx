@@ -880,7 +880,7 @@ describe("Integrated properties draft V2", () => {
 });
 
 
-describe("Local PieChart and BarChart persistence availability V2", () => {
+describe("Local chart persistence availability V2", () => {
   function openLocalChart(
     label = "Kreisdiagramm",
     server = "http://localhost:8080",
@@ -1006,7 +1006,7 @@ describe("Local PieChart and BarChart persistence availability V2", () => {
     ).toBeTruthy();
   });
 
-  it("rejects BarChart writes in other menus", () => {
+  it("allows BarChart writes in other valid menus", () => {
     openLocalChart(
       "Balkendiagramm",
       "http://localhost:8080",
@@ -1016,7 +1016,7 @@ describe("Local PieChart and BarChart persistence availability V2", () => {
     expect(
       screen.getByRole("button", {
         name: "Speichern",
-        disabled: true,
+        disabled: false,
       }),
     ).toBeTruthy();
   });
@@ -1025,13 +1025,13 @@ describe("Local PieChart and BarChart persistence availability V2", () => {
     "Liniendiagramm",
     "Zeitreihendiagramm",
     "Streudiagramm",
-  ])("keeps local %s writes disabled", label => {
+  ])("allows local %s writes", label => {
     openLocalChart(label);
 
     expect(
       screen.getByRole("button", {
         name: "Speichern",
-        disabled: true,
+        disabled: false,
       }),
     ).toBeTruthy();
   });
@@ -1050,7 +1050,7 @@ describe("Local PieChart and BarChart persistence availability V2", () => {
     ).toBeTruthy();
   });
 
-  it("rejects other menus", () => {
+  it("allows other valid menus", () => {
     openLocalChart(
       "Kreisdiagramm",
       "http://localhost:8080",
@@ -1060,7 +1060,7 @@ describe("Local PieChart and BarChart persistence availability V2", () => {
     expect(
       screen.getByRole("button", {
         name: "Speichern",
-        disabled: true,
+        disabled: false,
       }),
     ).toBeTruthy();
   });

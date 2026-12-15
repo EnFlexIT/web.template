@@ -126,3 +126,50 @@ export function buildPropertiesDraftV2(
       ? content
       : null;
 }
+
+export function readPropertiesDraftV2(
+  value: unknown,
+): PropertiesDraft | null {
+  if (
+    typeof value !== "object" ||
+    value === null ||
+    Array.isArray(value)
+  ) {
+    return null;
+  }
+
+  const original = value as Record<string, unknown>;
+
+  if (
+    original.abstractSiteContentType !== "SiteContentProperties" ||
+    !Array.isArray(original.propertyEntries) ||
+    original.propertyEntries.length > MAX_PROPERTY_ENTRIES
+  ) {
+    return null;
+  }
+
+  const entries: PropertyDraftEntry[] = [];
+
+  for (const entry of original.propertyEntries) {
+    if (
+      !entry ||
+      typeof entry !== "object" ||
+      typeof entry.key !== "string" ||
+      typeof entry.value !== "string" ||
+      !TABLE_VALUE_TYPES.includes(entry.valueType)
+    ) {
+      return null;
+    }
+
+    entries.push({
+      id: entries.length + 1,
+      key: entry.key,
+      value: entry.value,
+      valueType: entry.valueType,
+    });
+  }
+
+  const draft = { entries };
+
+  return buildPropertiesDraftV2(draft) ? draft : null;
+}

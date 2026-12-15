@@ -8,6 +8,7 @@ import {
   createBackendStructuredContentV2,
   StructuredCreateErrorV2,
   canCreateStructuredContentLocallyV2,
+  canCreateStructuredTargetLocallyV2,
 } from "../adapters/createBackendStructuredContentV2";
 
 import type {
@@ -228,12 +229,17 @@ export function BackendNewTextDraftV2({
       : null;
 
   const structuredWriteAvailable =
-    selectedType === "chart" &&
-    canCreateStructuredContentLocallyV2(
-      menuId,
-      getState().api?.ip,
-      selectedChart,
-    );
+    (selectedType === "image" || selectedType === "table" || selectedType === "properties")
+      ? canCreateStructuredTargetLocallyV2(
+          menuId,
+          getState().api?.ip,
+        )
+      : selectedType === "chart" &&
+        canCreateStructuredContentLocallyV2(
+          menuId,
+          getState().api?.ip,
+          selectedChart,
+        );
 
   const structuredValid =
     matchingStructuredInput !== null &&
@@ -558,6 +564,7 @@ export function BackendNewTextDraftV2({
 
                 {selectedType === "table" && (
                   <BackendTableDraftV2
+                    saveAvailable={structuredWriteAvailable}
                     key={`table-${menuId}`}
                     menuId={menuId}
                     disabled={operation.blocked || saving}
@@ -567,6 +574,7 @@ export function BackendNewTextDraftV2({
 
                 {selectedType === "image" && (
                   <BackendImageDraftV2
+                      saveAvailable={structuredWriteAvailable}
                     key={`image-${menuId}`}
                     menuId={menuId}
                     disabled={operation.blocked || saving}
@@ -576,6 +584,7 @@ export function BackendNewTextDraftV2({
 
                 {selectedType === "properties" && (
                   <BackendPropertiesDraftV2
+                    saveAvailable={structuredWriteAvailable}
                     key={`properties-${menuId}`}
                     menuId={menuId}
                     disabled={operation.blocked || saving}
