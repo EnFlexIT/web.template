@@ -33,11 +33,19 @@
     "close": "Schließen"
   },
   "backendContent": {
+    "scatterPlotContent": "Streudiagramm",
+    "timeSeriesContent": "Zeitreihendiagramm",
+    "lineChartContent": "Liniendiagramm",
+    "barChartContent": "Balkendiagramm",
+    "pieChartContent": "Kreisdiagramm",
+    "propertiesContent": "Eigenschaften",
+    "tableContent": "Tabelle",
+    "imageContent": "Bild",
     "chartUpdate": {
-      "saved": "Diagramm wurde aktualisiert.",
-      "reloadFailed": "Das Diagramm wurde gespeichert, konnte aber nicht neu geladen werden.",
-      "uncertain": "Die Aktualisierung konnte nicht sicher best\u00e4tigt werden. Bitte nicht erneut speichern.",
-      "invalid": "Dieses Diagramm kann mit den aktuellen Eingaben nicht gespeichert werden.",
+      "saved": "Inhalt erfolgreich gespeichert.",
+      "reloadFailed": "Der Inhalt wurde gespeichert, konnte aber nicht neu geladen werden.",
+      "uncertain": "Speicherergebnis unklar. Lade die Seite neu und prüfe den Inhalt vor einem weiteren Speicherversuch.",
+      "invalid": "Bitte korrigiere die ungültigen Eingaben.",
       "errors": {
         "writesDisabled": "Die Backend-Aktualisierung ist deaktiviert.",
         "invalidDraft": "Der Diagrammentwurf ist ung\u00fcltig oder wird nicht unterst\u00fctzt.",
@@ -45,7 +53,7 @@
         "staleSession": "Die Sitzung wurde ge\u00e4ndert.",
         "contentConflict": "Das Diagramm wurde zwischenzeitlich ge\u00e4ndert. Bitte neu laden.",
         "verificationFailed": "Die Aktualisierung konnte nicht best\u00e4tigt werden.",
-        "requestFailed": "Die Aktualisierungsanfrage ist fehlgeschlagen."
+        "requestFailed": "Die Änderung konnte nicht gespeichert werden."
       }
     },
     "structuredSave": {
@@ -65,7 +73,7 @@
       }
     },
     "selectChart": "Diagramm {{id}} ausw\u00e4hlen",
-    "chartContent": "Diagramm {{id}}",
+    "chartContent": "Diagramm",
     "editSelectedChart": "Ausgew\u00e4hltes Diagramm bearbeiten",
     "existingChartPreview": "Lokale Diagrammvorschau - nicht gespeichert",
     "chartImportUnsupported": "Diese Diagrammkonfiguration kann noch nicht bearbeitet werden.",
@@ -192,11 +200,11 @@
       "loading":  "Inhalte werden geladen ...",
       "loadFailed":  "Backend-Inhalte konnten nicht geladen werden. Bitte Anmeldung und Serververbindung prüfen.",
       "empty":  "Für dieses Menü sind keine Inhalte vorhanden.",
-      "selectedText":  "Textbearbeitung",
-      "selectTextFirst":  "Bitte zuerst einen Text auswählen",
-      "selectTextHint":  "Bitte links einen Text auswählen, um ihn zu bearbeiten.",
+      "selectedText":  "Ausgewählter Inhalt",
+      "selectTextFirst":  "Zuerst einen Inhalt auswählen",
+      "selectTextHint":  "Wähle einen Inhalt in der Vorschau aus.",
       "editSelectedText":  "Ausgewählten Text bearbeiten",
-      "textContent":  "Text {{id}}",
+      "textContent":  "Text",
       "contentId":  "Inhalt #{{id}}",
       "unsupportedType":  "Dieser Inhaltstyp wird hier nicht bearbeitet.",
       "notEditable":  "Dieser Inhalt ist vom Backend nicht zur Bearbeitung freigegeben.",

@@ -33,11 +33,19 @@
     "close": "Close"
   },
   "backendContent": {
+    "scatterPlotContent": "Scatter Plot",
+    "timeSeriesContent": "Time Series Chart",
+    "lineChartContent": "Line Chart",
+    "barChartContent": "Bar Chart",
+    "pieChartContent": "Pie Chart",
+    "propertiesContent": "Properties",
+    "tableContent": "Table",
+    "imageContent": "Image",
     "chartUpdate": {
-      "saved": "Chart has been updated.",
-      "reloadFailed": "The chart was saved but could not be reloaded.",
-      "uncertain": "The update could not be verified. Do not save again.",
-      "invalid": "This chart cannot be saved with the current inputs.",
+      "saved": "Content saved successfully.",
+      "reloadFailed": "The content was saved, but could not be reloaded.",
+      "uncertain": "Save result uncertain. Reload the page and verify the content before saving again.",
+      "invalid": "Please correct the invalid inputs.",
       "errors": {
         "writesDisabled": "Backend updates are disabled.",
         "invalidDraft": "The chart draft is invalid or unsupported.",
@@ -45,7 +53,7 @@
         "staleSession": "The session has changed.",
         "contentConflict": "The chart has changed since editing started. Please reload.",
         "verificationFailed": "The update could not be verified.",
-        "requestFailed": "The update request failed."
+        "requestFailed": "The changes could not be saved."
       }
     },
     "structuredSave": {
@@ -65,7 +73,7 @@
       }
     },
     "selectChart": "Select chart {{id}}",
-    "chartContent": "Chart {{id}}",
+    "chartContent": "Chart",
     "editSelectedChart": "Edit selected chart",
     "existingChartPreview": "Local chart preview - not saved",
     "chartImportUnsupported": "This chart configuration cannot be edited yet.",
@@ -192,11 +200,11 @@
       "loading":  "Loading content ...",
       "loadFailed":  "Backend content could not be loaded. Please check your login and server connection.",
       "empty":  "No content is available for this menu.",
-      "selectedText":  "Text editing",
-      "selectTextFirst":  "Please select a text element first",
-      "selectTextHint":  "Select a text element on the left to edit it.",
+      "selectedText":  "Selected content",
+      "selectTextFirst":  "Select content first",
+      "selectTextHint":  "Select content in the preview.",
       "editSelectedText":  "Edit selected text",
-      "textContent":  "Text {{id}}",
+      "textContent":  "Text",
       "contentId":  "Content #{{id}}",
       "unsupportedType":  "This content type cannot be edited here.",
       "notEditable":  "The backend does not permit editing this content.",

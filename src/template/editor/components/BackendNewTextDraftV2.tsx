@@ -1,3 +1,4 @@
+import { Infobox } from "@/template/components/design-system/ui-elements/Infobox";
 import { useTranslation } from "react-i18next";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { View } from "react-native";
@@ -438,6 +439,7 @@ export function BackendNewTextDraftV2({
             {!selectionOpen ? (
               <ActionButton
                 label={t("backendContent.contentSelection.add")}
+                icon="plus"
                 disabled={operation.blocked}
                 onPress={() => {
                   if (busyRef.current || operation.blocked) return;
@@ -704,7 +706,25 @@ export function BackendNewTextDraftV2({
         </ThemedText>
       )}
 
-      {!!message && <ThemedText>{t(message, { id: messageId })}</ThemedText>}
+      {!!message && <View
+          testID="backend-create-notification"
+          accessibilityRole="alert"
+          style={{ width: "100%" }}
+        >
+          <Infobox
+            title={t(message, { id: messageId })}
+            tone={
+              [
+                "backendContent.structuredSave.created",
+                "backendContent.textCreated",
+              ].includes(message)
+                ? "success"
+                : /uncertain|reloadFailed|conflict/i.test(message)
+                  ? "warning"
+                  : "danger"
+            }
+          />
+        </View>}
     </View>
   );
 }

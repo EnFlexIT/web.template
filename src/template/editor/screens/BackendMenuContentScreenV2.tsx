@@ -1,3 +1,5 @@
+import { Infobox } from "@/template/components/design-system/ui-elements/Infobox";
+import { useUnistyles } from "react-native-unistyles";
 import { BaseModal } from "@/template/components/design-system/ui-elements/BaseModal";
 import { BackendPropertiesDraftV2 } from "../components/BackendPropertiesDraftV2";
 import { buildPropertiesDraftV2, readPropertiesDraftV2, type PropertiesDraft } from "../adapters/buildPropertiesDraftV2";
@@ -138,6 +140,8 @@ export function BackendMenuContentScreenV2({
   menuId,
   mode = "viewer",
 }: BackendMenuContentScreenV2Props) {
+  const { theme: editorTheme } = useUnistyles();
+
   const { t } = useTranslation(["Editor"]);
   const editorMode = mode === "editor";
   const [textSectionExpanded, setTextSectionExpanded] =
@@ -1427,6 +1431,27 @@ export function BackendMenuContentScreenV2({
       }
     }
   };
+  const renderStatusMessage = (
+    message: string,
+    tone: "success" | "warning" | "error",
+    testID: string,
+    title?: string,
+  ) => {
+    return (
+      <View
+        testID={testID}
+        accessibilityRole="alert"
+        style={{ width: "100%" }}
+      >
+        <Infobox
+          title={title ?? t(message)}
+          subtitle={title ? t(message) : undefined}
+          tone={tone === "error" ? "danger" : tone}
+        />
+      </View>
+    );
+  };
+
   const renderMoveActions = (
     elementId: number,
     index: number,
@@ -1444,7 +1469,7 @@ export function BackendMenuContentScreenV2({
     }
 
     return (
-      <View style={{ flexDirection: "row", gap: compact ? 4 : 8, flexWrap: compact ? "nowrap" : "wrap" }}>
+      <View style={{ flexDirection: "row", gap: compact ? 6 : 8, flexWrap: "wrap", minWidth: 0, maxWidth: "100%" }}>
         {(desktopEditorMode || index > 0) && (
           <ActionButton
             label={compact ? undefined : t("backendContent.moveUp")}
@@ -1488,7 +1513,15 @@ export function BackendMenuContentScreenV2({
           !moving &&
           !removing &&
           !hasLocalReorder && (
-          <View style={{ gap: 8 }}>
+          <View style={{
+            gap: 12,
+            padding: 14,
+            minWidth: 0,
+            borderWidth: 1,
+            borderRadius: 8,
+            borderColor: editorTheme.colors.border,
+            backgroundColor: editorTheme.colors.card,
+          }}>
 
           <BackendNewTextDraftV2
             enableContentSelection
@@ -1510,7 +1543,9 @@ export function BackendMenuContentScreenV2({
             gap: 12,
             borderWidth: 1,
             borderRadius: 8,
-            borderColor: "rgba(128,128,128,0.28)",
+            borderColor: editorTheme.colors.border,
+            backgroundColor: editorTheme.colors.card,
+            minWidth: 0,
           } : {
             gap: 16,
           }}
@@ -1553,10 +1588,18 @@ export function BackendMenuContentScreenV2({
           }}>
 
 
-        {editorMode && !!chartSaveMessage && (
-          <ThemedText accessibilityRole="alert">
-            {t(chartSaveMessage)}
-          </ThemedText>
+        {editorMode && !!chartSaveMessage && renderStatusMessage(
+          chartSaveMessage,
+          chartSaveMessage === "backendContent.chartUpdate.saved"
+            ? "success"
+            : [
+                "backendContent.chartUpdate.reloadFailed",
+                "backendContent.chartUpdate.uncertain",
+                "backendContent.chartUpdate.errors.contentConflict",
+              ].includes(chartSaveMessage)
+              ? "warning"
+              : "error",
+          "backend-save-notification"
         )}
 
         {editorMode &&
@@ -1659,60 +1702,34 @@ export function BackendMenuContentScreenV2({
           <ThemedText>{t(error)}</ThemedText>
         )}
 
-        {!!moveMessage && (
-          <View
-            testID="backend-order-save-notification"
-            accessibilityRole="alert"
-            style={{
-              padding: 14,
-              borderRadius: 8,
-              borderWidth: 1,
-              gap: 6,
-              backgroundColor: moveMessageSuccess
-                ? "#e8f5e9"
-                : moveMessageWarning
-                  ? "#fff3e0"
-                  : "#ffebee",
-              borderColor: moveMessageSuccess
-                ? "#81c784"
-                : moveMessageWarning
-                  ? "#ffb74d"
-                  : "#e57373",
-            }}
-          >
-            <ThemedText
-              style={{
-                fontWeight: "700",
-                color: moveMessageSuccess
-                  ? "#1b5e20"
-                  : moveMessageWarning
-                    ? "#8a4b00"
-                    : "#b71c1c",
-              }}
-            >
-              {moveMessageSuccess
-                ? t("backendContent.orderSuccessTitle")
-                : moveMessageWarning
-                  ? t("backendContent.orderWarningTitle")
-                  : t("backendContent.orderErrorTitle")}
-            </ThemedText>
-
-            <ThemedText
-              style={{
-                color: moveMessageSuccess
-                  ? "#1b5e20"
-                  : moveMessageWarning
-                    ? "#8a4b00"
-                    : "#b71c1c",
-              }}
-            >
-              {t(moveMessage)}
-            </ThemedText>
-          </View>
+        {!!moveMessage && renderStatusMessage(
+          moveMessage,
+          moveMessageSuccess
+            ? "success"
+            : moveMessageWarning
+              ? "warning"
+              : "error",
+          "backend-order-save-notification",
+          moveMessageSuccess
+            ? t("backendContent.orderSuccessTitle")
+            : moveMessageWarning
+              ? t("backendContent.orderWarningTitle")
+              : t("backendContent.orderErrorTitle")
         )}
 
-        {!!removeMessage && (
-          <ThemedText>{t(removeMessage)}</ThemedText>
+        {!!removeMessage && renderStatusMessage(
+          removeMessage,
+          removeMessage === "backendContent.removeSuccess"
+            ? "success"
+            : [
+                "backendContent.removeUncertain",
+                "backendContent.removeUnsaved",
+                "backendContent.removeAbortedDraft",
+                "backendContent.unsavedOrder",
+              ].includes(removeMessage)
+              ? "warning"
+              : "error",
+          "backend-remove-notification"
         )}
 
         {removing && (
@@ -1949,7 +1966,7 @@ export function BackendMenuContentScreenV2({
                     borderWidth: isChart || selectable || selected ? 2 : 0,
                     borderRadius: 6,
                     borderColor: selected
-                      ? "#3884d6"
+                      ? editorTheme.colors.highlight
                       : "transparent",
                   }}
                 >
@@ -2029,18 +2046,32 @@ export function BackendMenuContentScreenV2({
                   justifyContent: "space-between",
                   gap: 8,
                 }}>
-                  <ThemedText>
-                    {isChart
-                      ? t("backendContent.chartContent", {
-                          id: block.backendContentId,
-                        })
-                      : isImage
-                        ? t("backendContent.imageDraft.title")
-                        : isTable
-                          ? t("backendContent.tableDraft.title")
-                          : isProperties
-                            ? t("backendContent.propertiesDraft.title")
-                            : t("backendContent.unsupportedType")}
+                  <ThemedText style={{ fontSize: 16, fontWeight: "600" }}>
+                    {
+                    t(
+                      isChart
+                        ? (
+                            importedChart?.chartType === "PieChart"
+                              ? "backendContent.pieChartContent"
+                              : importedChart?.chartType === "BarChart"
+                              ? "backendContent.barChartContent"
+                              : importedChart?.chartType === "LineChart"
+                              ? "backendContent.lineChartContent"
+                              : importedChart?.chartType === "TimeSeriesChart"
+                              ? "backendContent.timeSeriesContent"
+                              : importedChart?.chartType === "ScatterPlot"
+                              ? "backendContent.scatterPlotContent"
+                              : "backendContent.chartContent"
+                          )
+                        : block.original.abstractSiteContentType === "SiteContentImage"
+                          ? "backendContent.imageContent"
+                          : block.original.abstractSiteContentType === "SiteContentTableWithValues"
+                            ? "backendContent.tableContent"
+                            : block.original.abstractSiteContentType === "SiteContentProperties"
+                              ? "backendContent.propertiesContent"
+                              : "backendContent.unsupportedType"
+                    )
+                  }
                   </ThemedText>
 
 
@@ -2062,7 +2093,9 @@ export function BackendMenuContentScreenV2({
                   flexDirection: "row",
                   alignItems: "center",
                   flexWrap: "wrap",
-                  gap: 8,
+                  gap: 6,
+                  minWidth: 0,
+                  maxWidth: "100%",
                 }}>
                   {(isChart || isImage || isTable || isProperties) && (
                     <ActionButton
@@ -2178,7 +2211,7 @@ export function BackendMenuContentScreenV2({
                 borderColor:
                   !previewOnly &&
                   selectedBlockId === block.backendContentId
-                    ? "#3884d6"
+                    ? editorTheme.colors.highlight
                     : "transparent",
                 backgroundColor:
                   !previewOnly &&
@@ -2280,7 +2313,9 @@ export function BackendMenuContentScreenV2({
                   flexDirection: "row",
                   alignItems: "center",
                   flexWrap: "wrap",
-                  gap: 8,
+                  gap: 6,
+                  minWidth: 0,
+                  maxWidth: "100%",
                 }}>
                 {desktopEditorMode && (
                   <ActionButton
@@ -2407,7 +2442,7 @@ export function BackendMenuContentScreenV2({
                 borderWidth: 1,
                 borderColor: previewOnly
                   ? "transparent"
-                  : "#3884d6",
+                  : editorTheme.colors.highlight,
               }}
             >
               <ThemedText style={{ fontWeight: "600" }}>
