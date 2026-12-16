@@ -47,6 +47,13 @@
         "search": "No changes match the current search."
       },
       "templateTranslations": {
+        "0_0_19": {
+          "1": "Enhanced dynamic content editing and support for additional content types.",
+          "2": "Unified tools for editing, moving and removing content.",
+          "3": "Automatic content preview refresh after changes.",
+          "4": "Improved editor interface with Design System components, light/dark modes and responsive toolbars.",
+          "5": "Improved status notifications; structured content writes remain restricted to the approved development environment."
+        },
         "0_0_18": {
           "1": "Dynamic main menus directly in the header.",
           "2": "Context-sensitive display of related submenus in the sidebar.",

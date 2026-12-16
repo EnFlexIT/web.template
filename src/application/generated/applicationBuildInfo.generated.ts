@@ -6,17 +6,27 @@ export const applicationBuildInfo =
   "application": {},
   "template": {
     "packageName": "enflex.it-template",
-    "version": "0.0.18"
+    "version": "0.0.19"
   },
   "release": {
     "templateNotes": [
-      "Dynamische Hauptmenüs direkt im Header.",
-      "Kontextabhängige Anzeige der zugehörigen Untermenüs in der Sidebar.",
-      "Zweizeiliger Header mit vollständigem Navigationspfad.",
-      "Verbesserte Darstellung aktiver Menüs.",
-      "Verbesserte Lesbarkeit der Menüverwaltungsdialoge im Dark Mode."
+      "Erweiterte Bearbeitung dynamischer Inhalte und Unterstützung zusätzlicher Inhaltstypen.",
+      "Einheitliche Werkzeuge zum Bearbeiten, Verschieben und Entfernen von Inhalten.",
+      "Automatische Aktualisierung der Inhaltsvorschau nach Änderungen.",
+      "Optimierte Editor-Oberfläche mit Design-System-Komponenten, Light/Dark Mode und responsiven Werkzeugleisten.",
+      "Verbesserte Statusmeldungen; strukturierte Schreibfunktionen weiterhin auf die freigegebene Entwicklungsumgebung beschränkt."
     ],
     "templateHistory": [
+      {
+        "version": "0.0.18",
+        "notes": [
+          "Dynamische Hauptmenüs direkt im Header.",
+          "Kontextabhängige Anzeige der zugehörigen Untermenüs in der Sidebar.",
+          "Zweizeiliger Header mit vollständigem Navigationspfad.",
+          "Verbesserte Darstellung aktiver Menüs.",
+          "Verbesserte Lesbarkeit der Menüverwaltungsdialoge im Dark Mode."
+        ]
+      },
       {
         "version": "0.0.17",
         "notes": [

@@ -47,6 +47,13 @@
         "search": "Keine Änderungen entsprechen der aktuellen Suche."
       },
       "templateTranslations": {
+        "0_0_19": {
+          "1": "Erweiterte Bearbeitung dynamischer Inhalte und Unterstützung zusätzlicher Inhaltstypen.",
+          "2": "Einheitliche Werkzeuge zum Bearbeiten, Verschieben und Entfernen von Inhalten.",
+          "3": "Automatische Aktualisierung der Inhaltsvorschau nach Änderungen.",
+          "4": "Optimierte Editor-Oberfläche mit Design-System-Komponenten, Light/Dark Mode und responsiven Werkzeugleisten.",
+          "5": "Verbesserte Statusmeldungen; strukturierte Schreibfunktionen weiterhin auf die freigegebene Entwicklungsumgebung beschränkt."
+        },
         "0_0_18": {
           "1": "Dynamische Hauptmenüs direkt im Header.",
           "2": "Kontextabhängige Anzeige der zugehörigen Untermenüs in der Sidebar.",
